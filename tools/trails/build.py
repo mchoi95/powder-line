@@ -46,7 +46,7 @@ trails, index, pieces = [], {}, []
 for f in sorted(own, key=lambda f: sid(f)[0]):
     if sid(f)[0] in N_LEAVE_OUT: continue
     c = f['geometry']['coordinates']; pr = f['properties']
-    if c[0][2] < c[-1][2] - 3: c = c[::-1]
+    if c[0][2] < c[-1][2] - 8: print('  turned round:', sid(f)[0], round(c[-1][2] - c[0][2], 1), 'm'); c = c[::-1]  # lines are mapped the way they are ridden; only a clear climb is turned round
     for i, new in sorted(BENDS.get(sid(f)[0], {}).items(), reverse=True): c = c[:i] + [[*(q or c[i][:2]), c[i][2]] for q in new] + c[i + 1:]
     r = ident(f, c[len(c) // 2]); ti = -1
     if r:
@@ -59,6 +59,8 @@ for f in sorted(own, key=lambda f: sid(f)[0]):
     t, w, seen = widths(c, bool(r)); P = np.array([p[:2] for p in c]); q = np.array([px(p) for p in c]); s = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(q, axis=0).T) * MPP)])
     pieces.append(dict(way=sid(f)[0], t=ti, level=r['level'] if r else LV[pr['difficulty']], groom=int(not un), **({'lit': 1} if lit else {}), pts=[[round(p[0], 6), round(p[1], 6)] for p in c],
         w=[[int(round(v)) for v in w[0]], [int(round(v)) for v in w[1]]], seen=round(float(seen), 2)))
+for c, lv in JOINS.get(k, []):
+    t, w, seen = widths(c, False); pieces.append(dict(way='joined', t=-1, level=lv, groom=0, pts=[[round(p[0], 6), round(p[1], 6)] for p in c], w=[[int(round(v)) for v in w[0]], [int(round(v)) for v in w[1]]], seen=round(float(seen), 2)))
 lifts = []
 for row in (F_LIFTS if k == 'furano' else N_LIFTS):
     if k == 'furano': code, name, kind, seats, way, base = row; rec = dict(code=code, name=name, kind=kind, seats=seats, base=base)
@@ -68,7 +70,7 @@ for row in (F_LIFTS if k == 'furano' else N_LIFTS):
     if name in N_UNSURE_LIFTS and k == 'niseko': rec['note'] = N_UNSURE_LIFTS[name]
     lifts.append({**{q: v for q, v in rec.items() if v is not None}, 'way': way, 'pts': [[round(p[0], 6), round(p[1], 6)] for p in c]})
 area = next(a for a in A if a['geometry']['type'] == 'Polygon' and inside in a['properties']['name'])
-out = dict(note='Extract of OpenSkiData (openskidata.org), 23 December 2026. Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (ODbL), Skimap.org, Who\'s On First, © Mapterhorn. This file is offered under the Open Database License 1.0. Trail codes, levels and lift list checked against the resort map; widths (w, metres left and right of the line, evenly spaced) measured on GSI aerial photos.' + (' Changed: the start of F2 (way 507322344) follows the road seen on the GSI photo.' if k == 'furano' else ''),
+out = dict(note='Extract of OpenSkiData (openskidata.org), 23 December 2026. Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (ODbL), Skimap.org, Who\'s On First, © Mapterhorn. This file is offered under the Open Database License 1.0. Trail codes, levels and lift list checked against the resort map; widths (w, metres left and right of the line, evenly spaced) measured on GSI aerial photos.' + (' Changed: the start of F2 (way 507322344) follows the road seen on the GSI photo.' if k == 'furano' else ' Added: one unnamed join (way "joined") from the top of the Country Road Chair to the start of Superstition and Zangi, which the resort map shows starting there.'),
     trails=trails, pieces=pieces, lifts=lifts, boundary=[[[round(p[0], 6), round(p[1], 6)] for p in r] for r in area['geometry']['coordinates']])
 s = json.dumps(out, ensure_ascii=False, separators=(',', ':')).replace('{"way"', '\n{"way"').replace('{"name"', '\n{"name"').replace('{"code"', '\n{"code"')
 open(f'{repo}/src/data/trails/{k}.json', 'w').write(s + '\n')

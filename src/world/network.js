@@ -86,7 +86,7 @@ export class Network {
   // From a flat or uphill stretch: the next place along the line where it runs downhill again, for walking on.
   onward(p, i, max = 420) {
     const at = (p, i, m) => { while (i + m >= p.n) { m -= p.n - 1 - i; const e = this.edges.filter((q) => q.p === p && q.i1 >= p.n - 5)[0], o = e?.to.out.filter((q) => q.p !== p).sort((a, b) => a.p.profile[Math.min(a.p.n - 1, a.i0 + 20)] - b.p.profile[Math.min(b.p.n - 1, b.i0 + 20)])[0]; if (!o) return null; p = o.p; i = o.i0; } return { p, i: i + m }; };
-    const h = (q) => q.p.profile[q.i]; for (let d = 0; d * 2 <= max; d += 2) { const a = at(p, i, d); if (!a) return null; const b = at(a.p, a.i, 16); if (!b) return null; if (h(a) - h(b) > 1.9) return { ...a, D: d * 2 }; } return null;
+    const h = (q) => q.p.profile[q.i]; for (let d = 0; d * 2 <= max; d += 2) { const a = at(p, i, d); if (!a) return null; const b = at(a.p, a.i, 16); if (!b) return null; if (h(a) - h(b) > (a.p.groom ? 1.9 : 4)) return { ...a, D: d * 2 }; } return null;
   }
   // the longest way down a single trail, for a timed run
   trailRoute(trail) {

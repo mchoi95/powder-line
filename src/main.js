@@ -103,7 +103,7 @@ const mute = () => { muted = store.muted = !muted; save(); sound?.mute(muted); }
 // back on the nearest trail, a little above where you left it
 // stalled on a flat or uphill stretch: walk on to where it runs downhill again. On a timed run the walk costs its real time.
 const WALK = 1.3; // m/s in boots
-function walkable() { const q = lap.spot; if (!q || q.D > 30) return null; const w = T.net.onward(q.p, q.i); return w && w.D >= 12 ? w : null; }
+function walkable() { const q = lap.spot || T.net.nearest(R.x, R.z); if (!q || q.D > 70) return null; const w = T.net.onward(q.p, q.i); if (!w || (w.D < 12 && lap.spot)) return null; w.D += q.D; return w; }
 function walk() { const w = G.walk; if (!w) return false; G.walk = null; if (G.timed) G.timed.time += w.D / WALK; rescue(`You walked ${Math.round(w.D / 10) * 10} m to the next downhill`, w); return true; }
 function rescue(msg = 'Back on the trail', to = null) { if (G.state === 'pause') pause(false); if (G.state !== 'ride') return; const n = to || T.net.nearest(R.x, R.z); if (!n) return; near(n.p.x[n.i], n.p.z[n.i], 260); R.rescue(n.p, n.i * 2); lap.x = R.x; lap.z = R.z; lap.hi = R.ground; lap.out = !T.net.inside(R.x, R.z); lap.settle(T.net.locate(R.x, R.z)); if (G.timed) G.timed.hint = -1; fx.prev.length = 0; chase.snap(); E.casReady = false; scen.near = null; G.slow = 0; ui.say(msg, 2600); }
 const board = () => { const l = G.state === 'ride' || G.state === 'ready' ? boardable() : null; if (!l) return; if (l.base && lap.dist > 200 && G.state === 'ride' && !G.stay) { base(l); return; } rideUp(l); };

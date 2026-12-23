@@ -35,3 +35,6 @@ BENDS = {
     '507322344': {1: [[142.338396, 43.339421], [142.338567, 43.339515], [142.338814, 43.339568], [142.339128, 43.339584], [142.339465, 43.339603], [142.339757, 43.339636], [142.340049, 43.339679], [142.340327, 43.339710], [142.34061, 43.339793], [142.34088, 43.339809], [142.341127, 43.33979]]},
     '667041763': {1: [[142.340327, 43.339710], None]},  # the link that crosses it: same place, one shared point more
 }
+# Unnamed joins that OpenStreetMap lacks. The resort map shows Superstition and Zangi starting at the top of the Country Road Chair;
+# the mapped lines begin 160 m away on the knoll beside it. Line across the open ground: PLACEHOLDER – VERIFY
+JOINS = {'niseko': [([[140.666106, 42.862788], [140.66635, 42.86263], [140.66680, 42.86243], [140.66725, 42.86227], [140.667604, 42.862122]], 'hard')]}
