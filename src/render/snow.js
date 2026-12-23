@@ -85,13 +85,15 @@ vec3 shadeFar(vec3 vP, vec3 n){
   float flat_=1.-smoothstep(.0008,.005,steep); float copse=smoothstep(.60,.68,n2+.25*(n3-.5))*flat_;
   wood=sat(max(wood,flat_*line*max(hedge*.75*step(.35,n3),copse*.8)));
   float rock=smoothstep(.20,.40,steep+.16*(n3-.5))*smoothstep(1050.,1400.,h);
+  // on the resort itself the real clearings and trails take over
+  vec2 ou=overUV(xz), oe=min(ou,1.-ou); float known=smoothstep(0.,.02,min(oe.x,oe.y)), run=0., dark=1.; if(known>0.){ vec4 m=texture(tOver,ou); wood=mix(wood,smoothstep(.10,.62,m.g+.22*(n3-.5))*.96,known); run=m.r*known; rock*=1.-known; dark=mix(1.,1.-smoothstep(-.8,6.,m.b*60.),known); }
   vec3 g=vec3(n2-.5,0.,n3-.5)*.12*(1.-flat_); n=normalize(n+g);
   // canopy grain: snowy crowns against dark gaps, fading to its average with distance
   float gr=.5,cf=1.-smoothstep(2500.,7000.,dist);
   if(cf>0.){ vec2 cu=xz/6.5, ci=floor(cu); float best=9.; for(int i=0;i<4;i++){ vec2 cc=ci+vec2(i&1,i>>1)-step(fract(cu),vec2(.5)); vec3 k=hash32(cc); best=min(best,distance(cu,cc+.25+.5*k.xy)/(.55+.5*k.z)); } gr=mix(.5,1.-smoothstep(.35,.95,best),cf); }
   vec3 crown=mix(vec3(.03,.045,.06),vec3(.47,.50,.55),gr*.94);
-  vec3 alb=mix(vec3(.90,.93,.955)*(1.-.035*fk*flat_),crown,wood*.94); alb=mix(alb,vec3(.20,.20,.22),rock*.65);
-  float ndl=max(dot(n,uSun)*.93+.07,0.); return alb*(uSunCol*ndl*(1.-.42*wood)+mix(uGroundAmb,uSkyAmb,n.y*.5+.5));
+  vec3 alb=mix(vec3(.90,.93,.955)*(1.-.035*fk*flat_),crown,wood*.94); alb=mix(alb,vec3(.20,.20,.22),rock*.65); alb=mix(alb,vec3(.915,.935,.955),run*.9); wood*=1.-run;
+  float ndl=max(dot(n,uSun)*.93+.07,0.)*dark; return alb*(uSunCol*ndl*(1.-.42*wood)+mix(uGroundAmb,uSkyAmb,n.y*.5+.5));
 }
 `;
 
@@ -112,7 +114,7 @@ export function clipmapGeometry(n, levels, base) {
 
 export class SnowField {
   constructor(U, tex, T, q) {
-    this.uni = { ...U, uCentre: { value: new THREE.Vector2() }, uGrid: { value: new THREE.Vector2(q.clipN / 2, 1) }, uScale: { value: 1 }, uBase: { value: (() => { const R = T.routes[T.mountain.runs[0].id], n = R.n - 1, k = n - 25; return new THREE.Vector4(R.x[n], R.z[n], R.tx[k], R.tz[k]); })() } };
+    this.uni = { ...U, uCentre: { value: new THREE.Vector2() }, uGrid: { value: new THREE.Vector2(q.clipN / 2, 1) }, uScale: { value: 1 }, uBase: { value: new THREE.Vector4(1e7, 1e7, 1, 0) } };
     const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.uni,
       vertexShader: COMMON + HEIGHT_VS + /* glsl */ `
         uniform vec2 uCentre, uGrid; uniform float uScale; uniform sampler2D tTrack0; uniform vec4 uTrack; out vec3 vP;
@@ -122,9 +124,9 @@ export class SnowField {
           vP=vec3(w.x,h,w.y); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
       fragmentShader: COMMON + 'uniform float uPix;' + SHADOW + SNOW_FS + HEIGHT_VS + FAR_FS + /* glsl */ `
         in vec3 vP; out vec4 o; 
-        void main(){ vec2 uv=coreUV(vP.xz); vec2 e=min(uv,1.-uv); float ic=step(.002,min(e.x,e.y)); vec4 N,S; vec3 n;
+        void main(){ vec2 uv=coreUV(vP.xz); float ic=ready(vP.xz); vec4 N,S; vec3 n;
           if(ic>.5){ N=texture(tNorm,uv); S=texture(tSnow,uv); n=vec3(N.x,sqrt(max(1.-dot(N.xy,N.xy),.02)),N.y); }
-          else { float q=15.; vec2 p=vP.xz; n=normalize(vec3(hMid(p-vec2(q,0))-hMid(p+vec2(q,0)),2.*q,hMid(p-vec2(0,q))-hMid(p+vec2(0,q)))); o=vec4(aerial(shadeFar(vP,n),vP),1.); return; }
+          else { float q=9.; vec2 p=vP.xz; n=normalize(vec3(hMid(p-vec2(q,0))-hMid(p+vec2(q,0)),2.*q,hMid(p-vec2(0,q))-hMid(p+vec2(0,q)))); o=vec4(aerial(shadeFar(vP,n),vP),1.); return; }
           vec3 c=shadeSnow(vP,n,S,N,ic); o=vec4(aerial(c,vP),1.); }` });
     this.mesh = new THREE.Mesh(clipmapGeometry(q.clipN, q.clipLevels, q.clipBase), mat); this.mesh.frustumCulled = false;
     this.radius = (q.clipN / 2) * q.clipBase * 2 ** (q.clipLevels - 1);
@@ -134,7 +136,7 @@ export class SnowField {
     const g = new THREE.Group(), R = this.radius;
     const make = (k, stride, cut) => {
       const r = T.ring[k], nx = Math.floor((r.m.w - 1) / stride) + 1, nz = Math.floor((r.m.h - 1) / stride) + 1, p = new Float32Array(nx * nz * 3), nn = new Float32Array(nx * nz * 3), ix = [];
-      const H = (i, j) => r.m.data[Math.min(r.m.h - 1, Math.max(0, j)) * r.m.w + Math.min(r.m.w - 1, Math.max(0, i))], ws = 1 / r.s;
+      const ws = 1 / r.s, H = (i, j) => { i = Math.min(r.m.w - 1, Math.max(0, i)); j = Math.min(r.m.h - 1, Math.max(0, j)); const x = (i - r.ox) * ws, z = (j - r.oz) * ws; return k === 'mid' && T.inBounds(x, z) ? T.coarse(x, z) : r.m.data[j * r.m.w + i]; };
       for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = i * stride, b = j * stride, o = (j * nx + i) * 3; p[o] = (a - r.ox) * ws; p[o + 1] = H(a, b); p[o + 2] = (b - r.oz) * ws; const dx = (H(a - 1, b) - H(a + 1, b)) / (2 * ws), dz = (H(a, b - 1) - H(a, b + 1)) / (2 * ws), l = 1 / Math.hypot(dx, 1, dz); nn[o] = dx * l; nn[o + 1] = l; nn[o + 2] = dz * l; }
       for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; if (cut && cut(p[a * 3], p[a * 3 + 2])) continue; ix.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); geo.setIndex(ix); return geo;
@@ -147,7 +149,7 @@ export class SnowField {
         void main(){ if(uCut>0.&&max(abs(vP.x-uCentre.x),abs(vP.z-uCentre.y))<uCut*uScale*.96) discard;
           vec3 c=shadeFar(vP,normalize(vN));
           o=vec4(aerial(c,vP),1.); }` });
-    g.add(new THREE.Mesh(make('mid', 2, null), mat(true)));
+    g.add(new THREE.Mesh(make('mid', 1, null), mat(true)));
     const pad = 200, far = new THREE.Mesh(make('far', 2, (x, z) => x > mx0 + pad && x < mx1 - pad * 2 && z > mz0 + pad && z < mz1 - pad * 2), mat(false)); g.add(far);
     g.children.forEach((m) => (m.frustumCulled = false)); return g;
   }

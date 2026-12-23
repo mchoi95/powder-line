@@ -3,3 +3,4 @@ dist/
 .cache/
 shots/
 release/
+tools/trails/__pycache__/

@@ -4,7 +4,8 @@ precision highp float; precision highp int; precision highp sampler2D; precision
 uniform vec3 uSun, uSunCol, uSkyAmb, uGroundAmb, uCam; uniform float uTime;
 uniform sampler2D tHeight, tNorm, tSnow, tShade, tNoise;
 uniform vec4 uCore;      // x0, z0, 1/cell, cell
-uniform vec2 uCoreN;     // samples
+uniform vec2 uCoreN;     // cells in the wrapping textures
+uniform sampler2D tOwn, tOver; uniform vec4 uOver; uniform vec2 uOverN; uniform ivec4 uSec; // which section sits where; the whole mountain at 7 m
 uniform vec4 uWx;        // cloud cover, fog per metre, night, how far the cloud has opened
 uniform vec3 uGap;       // where it opens (x, z) and the height of the cloud lying in the valley
 uniform vec3 uFogCol, uFlood; uniform sampler2D tFlood;
@@ -12,6 +13,9 @@ float sat(float x){ return clamp(x,0.,1.); }
 float hash12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec3 hash32(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yxz+33.33); return fract((q.xxy+q.yzz)*q.zyx); }
 vec2 coreUV(vec2 xz){ return ((xz-uCore.xy)*uCore.z+.5)/uCoreN; }
+// is the detailed section under this point on the GPU?
+float ready(vec2 xz){ ivec2 s=ivec2(floor((xz-uCore.xy)*uCore.z/128.)); if(s.x<0||s.y<0||s.x>=uSec.x||s.y>=uSec.y) return 0.; vec4 o=texelFetch(tOwn,s%uSec.z,0)*255.; return abs(o.x-float(s.x))+abs(o.y-float(s.y))<.5&&o.z>.5?1.:0.; }
+vec2 overUV(vec2 xz){ return ((xz-uOver.xy)*uOver.z+.5)/uOverN; }
 
 vec3 clearSky(vec3 d){
   float y=max(d.y,0.), m=max(dot(d,uSun),0.);
@@ -41,7 +45,7 @@ vec3 skyColor(vec3 d){
 // the light that matters here: the sun, or at night the floodlights around this spot
 void key(vec3 wp, float up, out vec3 C, out vec3 D){
   C=uSunCol; D=uSun; if(uWx.z<.5) return;
-  vec4 f=texture(tFlood,clamp(coreUV(wp.xz),0.,1.)); C=uSunCol+uFlood*f.r*(1.-.85*smoothstep(8.,15.,up)); D=normalize(vec3(f.g,max(f.a,.12),f.b));
+  vec4 f=texture(tFlood,coreUV(wp.xz))*ready(wp.xz); C=uSunCol+uFlood*f.r*(1.-.85*smoothstep(8.,15.,up)); D=normalize(vec3(f.g,max(f.a,.12),f.b));
 }
 vec3 haze(vec3 col, vec3 wp);
 vec3 aerial(vec3 col, vec3 wp){
@@ -74,8 +78,8 @@ float casc(highp sampler2DShadow s, vec3 p, float t, float r){
 }
 // x: direct sun after everything, y: how much of that loss is open terrain shade
 float sunVis(vec3 wp, vec3 n, float up){
-  vec2 uv=coreUV(wp.xz); vec2 sh=texture(tShade,uv).rg; vec2 e=min(uv,1.-uv); float in_=step(0.,min(e.x,e.y));
-  float terr=1.-smoothstep(-.8,2.2,sh.r*60.-up); terr=mix(1.,terr,in_);
+  vec2 uv=coreUV(wp.xz); vec2 sh=texture(tShade,uv).rg; float in_=ready(wp.xz);
+  float terr=1.-smoothstep(-.8,2.2,(in_>.5?sh.r:texture(tOver,overUV(wp.xz)).b)*60.-up);
   float tree=mix(1.,sh.g,in_*(1.-smoothstep(1.,13.,up)));
   if(uWx.z>.5) terr=tree=1.;
   float d=distance(wp,uCam), f=smoothstep(uCasP.z,uCasP.w,d);
@@ -92,16 +96,17 @@ float sunVis(vec3 wp, vec3 n, float up){
 `;
 
 export const HEIGHT_VS = /* glsl */ `
-uniform sampler2D tMid; uniform vec4 uMid; uniform vec2 uMidN;
+uniform sampler2D tMid, tOverH; uniform vec4 uMid; uniform vec2 uMidN;
 float hCore(vec2 xz){
-  vec2 u=(xz-uCore.xy)*uCore.z, i=clamp(floor(u+.5),vec2(1.),uCoreN-2.), f=clamp(u-i,-.5,.5);
-  vec2 a=.5*(.5-f)*(.5-f), b=.75-f*f, c=.5*(.5+f)*(.5+f); ivec2 q=ivec2(i); float r=0.;
-  #define H(x,y) texelFetch(tHeight,q+ivec2(x,y),0).r
+  vec2 u=(xz-uCore.xy)*uCore.z, i=floor(u+.5), f=clamp(u-i,-.5,.5);
+  vec2 a=.5*(.5-f)*(.5-f), b=.75-f*f, c=.5*(.5+f)*(.5+f); ivec2 q=ivec2(i), m=ivec2(uCoreN)-1; float r=0.;
+  #define H(x,y) texelFetch(tHeight,(q+ivec2(x,y))&m,0).r
   r+=a.y*(a.x*H(-1,-1)+b.x*H(0,-1)+c.x*H(1,-1)); r+=b.y*(a.x*H(-1,0)+b.x*H(0,0)+c.x*H(1,0)); r+=c.y*(a.x*H(-1,1)+b.x*H(0,1)+c.x*H(1,1));
   return r;
 }
-float hMid(vec2 xz){ vec2 u=clamp(xz*uMid.z+uMid.xy,vec2(0.),uMidN-1.001), i=floor(u), f=u-i; ivec2 q=ivec2(i);
+float hRing(vec2 xz){ vec2 u=clamp(xz*uMid.z+uMid.xy,vec2(0.),uMidN-1.001), i=floor(u), f=u-i; ivec2 q=ivec2(i);
   return mix(mix(texelFetch(tMid,q,0).r,texelFetch(tMid,q+ivec2(1,0),0).r,f.x),mix(texelFetch(tMid,q+ivec2(0,1),0).r,texelFetch(tMid,q+ivec2(1,1),0).r,f.x),f.y); }
-bool inCore(vec2 xz){ vec2 u=(xz-uCore.xy)*uCore.z; return u.x>3.&&u.y>3.&&u.x<uCoreN.x-4.&&u.y<uCoreN.y-4.; }
-float terrainH(vec2 xz){ return inCore(xz)?hCore(xz):hMid(xz); }
+float hMid(vec2 xz){ vec2 u=(xz-uOver.xy)*uOver.z; if(u.x<1.||u.y<1.||u.x>uOverN.x-3.||u.y>uOverN.y-3.) return hRing(xz); vec2 i=floor(u), f=u-i; ivec2 q=ivec2(i);
+  return mix(mix(texelFetch(tOverH,q,0).r,texelFetch(tOverH,q+ivec2(1,0),0).r,f.x),mix(texelFetch(tOverH,q+ivec2(0,1),0).r,texelFetch(tOverH,q+ivec2(1,1),0).r,f.x),f.y); }
+float terrainH(vec2 xz){ return ready(xz)>.5?hCore(xz):hMid(xz); }
 `;

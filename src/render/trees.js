@@ -105,9 +105,9 @@ function birch(seed, load = 0) {
 export const TREE_W = 3.75, TREE_H = 14.6;
 const TREE_LIGHT = /* glsl */ `
 vec3 shadeTree(vec3 alb, float snow, vec3 n, float ao, vec3 wp, float up, float treeH){ vec3 SC,SD; key(wp,up,SC,SD); 
-  vec3 V=normalize(uCam-wp); float vis=sunVis(wp,n,up); vec2 oe=coreUV(wp.xz); oe=min(oe,1.-oe); if(min(oe.x,oe.y)<0.) vis*=.35+.4*sat(up/10.); float ndl=dot(n,SD);
+  vec3 V=normalize(uCam-wp); float vis=sunVis(wp,n,up); float ndl=dot(n,SD);
   vec3 wrap=mix(vec3(.18),vec3(.16,.20,.30),snow); vec3 d=max((ndl+wrap)/(1.+wrap),0.);
-  vec2 uv=coreUV(wp.xz); float dens=texture(tSnow,clamp(uv,0.,1.)).a; float deep=mix(1.,.42+.58*sat(up/9.),dens);
+  vec2 uv=coreUV(wp.xz); float dens=texture(tSnow,uv).a; float deep=mix(1.,.42+.58*sat(up/9.),dens);
   vec3 amb=mix(uGroundAmb*1.15,uSkyAmb,n.y*.5+.5)*deep; if(uWx.z>.5) amb+=SC*.07;
   vec3 c=alb*(SC*d*vis+amb)*ao;
   float back=pow(sat(dot(-V,SD)),4.); c+=SC*vis*back*(.10+.22*snow)*alb*(1.-.5*ao)*vec3(1.,.92,.8);
@@ -115,8 +115,7 @@ vec3 shadeTree(vec3 alb, float snow, vec3 n, float ao, vec3 wp, float up, float 
 }`;
 
 export class Trees {
-  constructor(U, forest, q, renderer, outer, load = 0) {
-    this.outer = outer;
+  constructor(U, forest, q, renderer, load = 0) {
     this.U = U; this.forest = forest; this.q = q; this.group = new THREE.Group(); this.shadowGroup = new THREE.Group();
     this.geo = [fir(1), fir(5), fir(9), birch(3, load), birch(7, load), birch(8, load)]; this.load = load;
     const tex = foliageTexture(); this.tris = this.geo.map((g) => g.index.count / 3);
@@ -146,8 +145,6 @@ export class Trees {
     this.near = this.geo.map((g) => { const ig = new THREE.InstancedBufferGeometry(); ig.index = g.index; for (const k in g.attributes) ig.setAttribute(k, g.attributes[k]); const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); ig.setAttribute('iA', a); ig.setAttribute('iB', b); ig.instanceCount = 0; const m = new THREE.Mesh(ig, mat); m.frustumCulled = false; this.group.add(m); return { ig, a, b }; });
   }
   billboards() {
-    const map = new Map(), put = (D, C, tag) => { for (let o = 0; o < D.length; o += 6) { const k = tag + Math.floor(D[o] / C) + ',' + Math.floor(D[o + 2] / C); if (!map.has(k)) map.set(k, { D, list: [], out: !!tag }); map.get(k).list.push(o); } };
-    put(this.forest.data, 180, ''); if (this.outer) put(this.outer, 400, 'o');
     const base = new THREE.PlaneGeometry(1, 1), u = { ...this.U, tA: { value: this.atlas.textures[0] }, tB: { value: this.atlas.textures[1] }, uLod: this.uLod };
     const VS = (shadow) => COMMON + `uniform vec2 uLod; uniform vec3 uFwd; in vec4 iA; in vec2 iB; out vec3 vW; out vec2 vUv; out vec4 vX; flat out vec2 vCell; flat out vec2 vR;
       void main(){ vec3 b=iA.xyz-vec3(0.,.35*iA.w,0.); float s=iA.w; vec3 to=${shadow ? 'uSun' : 'uCam-b'}; float d=distance(uCam,iA.xyz); vec2 h=normalize(to.xz); vec3 rt=vec3(-h.y,0.,h.x); vec2 q=position.xy+vec2(0.,.5);
@@ -159,23 +156,18 @@ export class Trees {
       fragmentShader: COMMON + SHADOW + cell + TREE_LIGHT + `out vec4 o; void main(){ float dn=hash12(gl_FragCoord.xy); if(dn<vX.x) discard; float k=step(.5,vCell.y); vec2 uv=cuv(k); vec4 a=texture(tA,uv); float cut=mix(.42,.22,sat(vX.z/500.)); if(a.a<cut) discard; vec4 b=texture(tB,uv); vec3 alb=a.rgb/max(a.a,.3); alb*=alb; vec3 n=b.xyz/max(a.a,.3)*2.-1.; float c=cos(vR.x), s=sin(vR.x); n=normalize(mat3(c,0.,-s,0.,1.,0.,s,0.,c)*n+1e-4); float up=vW.y-vX.y; float snow=smoothstep(.35,.7,alb.g);
         o=vec4(aerial(shadeTree(alb,snow,n,min(b.a/max(a.a,.3),1.),vW,up,14.),vW),1.); }` });
     this.smat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: u, vertexShader: VS(true), fragmentShader: COMMON + cell + `out vec4 o; void main(){ if(texture(tA,cuv(step(.5,vCell.y))).a<.4) discard; o=vec4(1.); }` });
-    this.chunks = [];
-    for (const { D: d, list, out } of map.values()) {
-      const n = list.length, a = new Float32Array(n * 4), b = new Float32Array(n * 2); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
-      list.forEach((o, k) => { a.set([d[o], d[o + 1], d[o + 2], d[o + 3]], k * 4); b.set([d[o + 5], d[o + 4]], k * 2); x0 = Math.min(x0, d[o]); x1 = Math.max(x1, d[o]); y0 = Math.min(y0, d[o + 1]); y1 = Math.max(y1, d[o + 1]); z0 = Math.min(z0, d[o + 2]); z1 = Math.max(z1, d[o + 2]); });
-      const g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(b, 2)); g.instanceCount = n;
-      const c = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2 + 7, (z0 + z1) / 2); g.boundingSphere = new THREE.Sphere(c, Math.hypot(x1 - x0, y1 - y0 + 18, z1 - z0) / 2 + 4);
-      const m = new THREE.Mesh(g, this.mat), sm = new THREE.Mesh(g, this.smat); this.group.add(m); sm.visible = false; if (!out) this.shadowGroup.add(sm); this.chunks.push({ m, sm, c, r: g.boundingSphere.radius, n, full: n });
-    }
-    this.last = new THREE.Vector3(1e9, 0, 0);
+    // one draw call per terrain section, its buffers reused whenever the slot gets a new section
+    const F = this.forest, T = F.t; this.chunks = Array.from({ length: T.ns * T.ns }, () => null); this.base = base;
+    F.onPlant.push((s) => this.fill(s.slot)); T.onDrop.push((id, k) => { const c = this.chunks[k]; if (c) c.n = c.g.instanceCount = 0; }); this.last = new THREE.Vector3(1e9, 0, 0);
   }
-  // darkens the static shade map with every tree's long shadow
-  stampGeometry() {
-    const F = this.forest, a = new Float32Array(F.n * 4), b = new Float32Array(F.n); for (let i = 0; i < F.n; i++) { a.set([F.data[i * 6], F.data[i * 6 + 1], F.data[i * 6 + 2], F.data[i * 6 + 3]], i * 4); b[i] = F.data[i * 6 + 4]; }
-    const base = new THREE.PlaneGeometry(1, 1), g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iK', new THREE.InstancedBufferAttribute(b, 1)); g.instanceCount = F.n; return g;
+  fill(k) {
+    const F = this.forest, d = F.data, n = F.count[k]; let c = this.chunks[k];
+    if (!c) { const g = new THREE.InstancedBufferGeometry(); g.index = this.base.index; g.setAttribute('position', this.base.attributes.position); const a = new THREE.InstancedBufferAttribute(new Float32Array(F.cap * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(F.cap * 2), 2); g.setAttribute('iA', a); g.setAttribute('iB', b); g.boundingSphere = new THREE.Sphere(); const m = new THREE.Mesh(g, this.mat), sm = new THREE.Mesh(g, this.smat); this.group.add(m); this.shadowGroup.add(sm); c = this.chunks[k] = { g, a, b, m, sm, c: g.boundingSphere.center, r: 0, n: 0 }; }
+    let y0 = 1e9, y1 = -1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0, o = k * F.cap * 6; i < n; i++, o += 6) { c.a.array.set([d[o], d[o + 1], d[o + 2], d[o + 3]], i * 4); c.b.array[i * 2] = d[o + 5]; c.b.array[i * 2 + 1] = d[o + 4]; x0 = Math.min(x0, d[o]); x1 = Math.max(x1, d[o]); y0 = Math.min(y0, d[o + 1]); y1 = Math.max(y1, d[o + 1]); z0 = Math.min(z0, d[o + 2]); z1 = Math.max(z1, d[o + 2]); }
+    c.n = c.g.instanceCount = n; c.a.needsUpdate = c.b.needsUpdate = true; if (n) { c.c.set((x0 + x1) / 2, (y0 + y1) / 2 + 7, (z0 + z1) / 2); c.g.boundingSphere.radius = c.r = Math.hypot(x1 - x0, y1 - y0 + 18, z1 - z0) / 2 + 4; } this.last.set(1e9, 0, 0);
   }
   update(cam) {
-    for (const c of this.chunks) { const d = Math.hypot(c.c.x - cam.x, c.c.z - cam.z); c.sm.visible = d < c.r + 130; c.m.visible = d - c.r < this.q.treeFar; }
+    for (const c of this.chunks) { if (!c) continue; if (!c.n) { c.m.visible = c.sm.visible = false; continue; } const d = Math.hypot(c.c.x - cam.x, c.c.z - cam.z); c.sm.visible = d < c.r + 130; c.m.visible = d - c.r < this.q.treeFar; }
     if (this.last.distanceToSquared(cam) < 2.2) return; this.last.copy(cam);
     const cnt = [0, 0, 0, 0, 0, 0], d = this.forest.data, R = this.uLod.value.y + 3;
     this.forest.each(cam.x, cam.z, R, (i) => { const o = i * 6, k = d[o + 4], n = this.near[k]; if (cnt[k] >= this.maxNear || Math.hypot(d[o] - cam.x, d[o + 2] - cam.z) > R) return; const j = cnt[k]++; n.a.array.set([d[o], d[o + 1], d[o + 2], d[o + 3]], j * 4); n.b.array.set([d[o + 5], 0], j * 2); });
