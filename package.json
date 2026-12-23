@@ -1,12 +1,12 @@
 {
   "name": "powder-line",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "description": "Browser skiing and snowboarding on real terrain",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "single": "vite build && node tools/single-file.mjs",
+    "single": "vite build --mode single && node tools/single-file.mjs",
     "test": "node --test \"test/*.test.mjs\""
   },
   "keywords": [],

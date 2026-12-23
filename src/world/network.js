@@ -94,7 +94,7 @@ export class Network {
     let top = [0, []]; for (const e of E) { const b = best(e, new Set([e])); if (b[0] > top[0]) top = b; } const L = top[1].map((e) => [e.p, e.i0, e.i1]);
     if (L[0]?.[0].profile) { // the clock starts where it runs downhill, not on the flat by the lift
       const h = L.flatMap(([p, a, b]) => Array.from(p.profile.subarray(a, b))), flat = h[0] - h[Math.min(h.length - 1, 80)] < 8, [m, drop] = flat ? [30, 4] : [16, 1.9]; let k = 0; while (k + m < h.length && h[k] - h[k + m] < drop) k++;
-      if (k > 3 && k < h.length * 0.32) { k -= 3; while (L[0][2] - L[0][1] <= k) { const [, a, b] = L.shift(); k -= b - a; } L[0][1] += k; }
+      if (k > 3 && k < h.length * 0.5) { k -= 3; while (L[0][2] - L[0][1] <= k) { const [, a, b] = L.shift(); k -= b - a; } L[0][1] += k; }
     }
     return this.join(L);
   }

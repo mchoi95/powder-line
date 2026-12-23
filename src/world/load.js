@@ -9,6 +9,6 @@ function helper(T, m, elev, trails, open) {
 }
 export async function loadMountain(m, q, base = '/', progress = () => {}) {
   const net = (e) => { throw Object.assign(e, { net: 1 }); };
-  const [elev, trails, open] = await Promise.all([loadElevation(m.terrain, progress).catch(net), import(`../data/trails/${m.id}.json`).then((o) => o.default), window.OPEN_GROUND?.[m.id] ?? fetch(`${base}assets/${m.id}-open.bin`).then((r) => { if (!r.ok) throw new Error('open ground ' + r.status); return r.arrayBuffer(); }).then((b) => new Uint8Array(b)).catch(net)]);
+  const [elev, trails, open] = await Promise.all([loadElevation(m.terrain, progress).catch(net), import(`../data/trails/${m.id}.json`).then((o) => o.default), fetch(window.OPEN_GROUND?.[m.id] || `${base}assets/${m.id}-open.bin`).then((r) => { if (!r.ok) throw new Error('open ground ' + r.status); return r.arrayBuffer(); }).then((b) => new Uint8Array(b)).catch(net)]);
   const T = new Terrain(m, elev, { trails, open, window: q.window }), F = new Forest(T, q.density); helper(T, m, elev, trails, open); return { T, F };
 }

@@ -43,10 +43,11 @@ function whole(ctl, menu) { const c = ctl.cv, W = c.clientWidth, H = c.clientHei
 const frameMenu = () => whole(menuMap, true);
 function route(t) { return (t.route ??= T.net.trailRoute(t)); }
 function facts(t) { const r = route(t); return { length: r.length, drop: T.raw(r.x[0], r.z[0]) - T.raw(r.x[r.n - 1], r.z[r.n - 1]) }; }
-function choose(o, scroll) { sel = o; G.sel = o; if (!o.pieces) store.start[m.id] = liftName(o); store.gear = gear; save(); ui.select({ gear, stance, sky, sel, ok: open, best: o.pieces ? store.best[bestKey(o)] : null, info: o.pieces ? facts(o) : null, scroll: scroll !== false }); dirty = true; }
+const closed = (t) => (sky === 'night' && !t.pieces.some((p) => p.lit) ? 'Not floodlit, so closed at night.' : facts(t).drop < 10 ? 'A flat practice slope, too short for a timed run.' : '');
+function choose(o, scroll) { sel = o; G.sel = o; if (!o.pieces) store.start[m.id] = liftName(o); store.gear = gear; save(); ui.select({ gear, stance, sky, sel, ok: open, best: o.pieces ? store.best[bestKey(o)] : null, info: o.pieces ? facts(o) : null, shut: (G.shut = o.pieces ? closed(o) : ''), scroll: scroll !== false }); dirty = true; }
 
 // ---------- dropping in
-async function drop() { if (sel.pieces) return timed(sel); return dropFrom(sel); }
+async function drop() { if (G.shut) return; if (sel.pieces) return timed(sel); return dropFrom(sel); }
 async function behind(fn, state = 'load') { G.state = state; ui.fade(true); await wait(300); fn(); if (!G.manual) await tick(); ui.fade(false); }
 // stand at a point of a line, ready to go
 function place(p, i, fresh = true) {
@@ -71,7 +72,7 @@ function shot(n) { const { L } = G.up, v = L.l.kind === 'chair' ? 4.2 : L.l.kind
 const eye = new THREE.Vector3(), tgt = new THREE.Vector3();
 function liftStep(dt) {
   const u = G.up, L = u.L; if (!u.busy) { u.t += dt; const n = Math.floor(u.t / SHOT); if (n > 2) return landed(); if (n !== u.shot && !u.cut) { u.cut = 1; ui.fade(true); u.cutT = 0; } if (u.cut && (u.cutT += dt) > 0.28) { shot(n); u.cut = 0; ui.fade(false); } if (u.t > SHOT * 3 - 0.3) ui.fade(true); }
-  const s = clamp(u.s0 + u.v * (u.t - Math.max(0, u.shot) * SHOT), 1, L.D - 1), drop_ = { chair: 2.12, gondola: 2.3, tram: 5.6 }[L.l.kind], swing = Math.sin(E.U.uTime.value * 0.7) * 0.012; L.at(s, 1, eye); const yaw = Math.atan2(L.dx, -L.dz) + [0.16, L.side ??= valley(L), -0.1][Math.max(0, u.shot)] + swing; L.at(s, 1, eye); scen.seat = { L, s }; eye.x += L.dx * 0.2; eye.z += L.dz * 0.2; eye.y -= drop_; { const k = L.l.kind === 'tram' ? 1.1 : L.l.seats === 1 ? 0 : 0.26; eye.x -= L.dz * k; eye.z += L.dx * k; } E.camera.position.copy(eye); tgt.set(eye.x + Math.sin(yaw) * 10, eye.y + [1.6, -0.9, 0.6][Math.max(0, u.shot)], eye.z - Math.cos(yaw) * 10); E.camera.up.set(0, 1, 0); if (E.camera.fov !== 62) { E.camera.fov = 62; E.camera.updateProjectionMatrix(); } E.camera.lookAt(tgt); ui.liftRide(null, clamp((u.shot === 0 ? u.t / SHOT * 0.2 : u.shot === 1 ? 0.4 + (u.t / SHOT - 1) * 0.2 : 0.8 + (u.t / SHOT - 2) * 0.2)));
+  const s = clamp(u.s0 + u.v * (u.t - Math.max(0, u.shot) * SHOT), 1, L.D - 1), drop_ = { chair: 2.12, gondola: 2.3, tram: 5.6 }[L.l.kind], swing = Math.sin(E.U.uTime.value * 0.7) * 0.012; L.at(s, 1, eye); const yaw = Math.atan2(L.dx, -L.dz) + [0.16, L.side ??= valley(L), -0.1][Math.max(0, u.shot)] + swing; L.at(s, 1, eye); scen.seat = { L, s }; eye.x += L.dx * 0.2; eye.z += L.dz * 0.2; eye.y -= drop_ - (u.shot === 1 && L.l.kind === 'chair' ? 0.62 : 0); { const k = L.l.kind === 'tram' ? 1.1 : L.l.seats === 1 ? 0 : 0.26; eye.x -= L.dz * k; eye.z += L.dx * k; } E.camera.position.copy(eye); tgt.set(eye.x + Math.sin(yaw) * 10, eye.y + [1.6, L.l.kind === 'chair' ? -0.2 : -0.9, 0.6][Math.max(0, u.shot)], eye.z - Math.cos(yaw) * 10); E.camera.up.set(0, 1, 0); if (E.camera.fov !== 62) { E.camera.fov = 62; E.camera.updateProjectionMatrix(); } E.camera.lookAt(tgt); ui.liftRide(null, clamp((u.shot === 0 ? u.t / SHOT * 0.2 : u.shot === 1 ? 0.4 + (u.t / SHOT - 1) * 0.2 : 0.8 + (u.t / SHOT - 2) * 0.2)));
 }
 // the half-way view turns towards the open valley, whichever side that is on
 const valley = (L) => { const p = L.at(L.D / 2, 1, new THREE.Vector3()), a = Math.atan2(L.dx, -L.dz); let b = null; for (const d of [-2.3, -1.9, 1.9, 2.3]) { let y = 0; for (const r of [150, 400, 1200, 3000]) y += T.coarse(p.x + Math.sin(a + d) * r, p.z - Math.cos(a + d) * r) / r; if (!b || y < b.y) b = { y, d }; } return b.d; };
