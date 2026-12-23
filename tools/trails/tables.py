@@ -28,3 +28,10 @@ N_LIFTS=[('Annupuri Gondola','gondola',6,'457906860','Annupuri',1),('Jumbo Hoode
 ('Hanazono Hooded #1','chair',6,'22650115','Hanazono',1),('Hanazono Quad #2','chair',4,'22650110','Hanazono',0),('Hanazono Hooded Quad #3','chair',4,'22650107','Hanazono',0),('Hanazono Symphony Gondola','gondola',10,'1109178099','Hanazono',1)]
 N_UNSURE_LIFTS={'Shin Mori-no Gondola':'New for 2026-27; drawn on the line of the old Mori-no Chair','Ace Quad #3':'New for 2026-27; drawn on the line of the old pair chair','Wonderland Chair A':'On the official map, but marked abandoned in the open data'}
 N_LEAVE_OUT={'1108854579'}  # an unnamed line from the summit, outside the official map
+# One line redrawn: near the bottom of the Link Lift OpenStreetMap takes F2 straight across a gully (13 m down and up again).
+# GSI aerial photo and survey show the trail following the road round it, so that stretch is traced from the photo.
+# way -> {vertex to replace: new points}. PLACEHOLDER – VERIFY
+BENDS = {
+    '507322344': {1: [[142.338396, 43.339421], [142.338567, 43.339515], [142.338814, 43.339568], [142.339128, 43.339584], [142.339465, 43.339603], [142.339757, 43.339636], [142.340049, 43.339679], [142.340327, 43.339710], [142.34061, 43.339793], [142.34088, 43.339809], [142.341127, 43.33979]]},
+    '667041763': {1: [[142.340327, 43.339710], None]},  # the link that crosses it: same place, one shared point more
+}

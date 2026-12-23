@@ -47,6 +47,7 @@ for f in sorted(own, key=lambda f: sid(f)[0]):
     if sid(f)[0] in N_LEAVE_OUT: continue
     c = f['geometry']['coordinates']; pr = f['properties']
     if c[0][2] < c[-1][2] - 3: c = c[::-1]
+    for i, new in sorted(BENDS.get(sid(f)[0], {}).items(), reverse=True): c = c[:i] + [[*(q or c[i][:2]), c[i][2]] for q in new] + c[i + 1:]
     r = ident(f, c[len(c) // 2]); ti = -1
     if r:
         key = (r.get('area'), r['name'])
@@ -67,7 +68,7 @@ for row in (F_LIFTS if k == 'furano' else N_LIFTS):
     if name in N_UNSURE_LIFTS and k == 'niseko': rec['note'] = N_UNSURE_LIFTS[name]
     lifts.append({**{q: v for q, v in rec.items() if v is not None}, 'way': way, 'pts': [[round(p[0], 6), round(p[1], 6)] for p in c]})
 area = next(a for a in A if a['geometry']['type'] == 'Polygon' and inside in a['properties']['name'])
-out = dict(note='Extract of OpenSkiData (openskidata.org), 23 December 2026. Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (ODbL), Skimap.org, Who\'s On First, © Mapterhorn. This file is offered under the Open Database License 1.0. Trail codes, levels and lift list checked against the resort map; widths (w, metres left and right of the line, evenly spaced) measured on GSI aerial photos.',
+out = dict(note='Extract of OpenSkiData (openskidata.org), 23 December 2026. Data from OpenSkiData / OpenSkiMap.org, © OpenStreetMap contributors (ODbL), Skimap.org, Who\'s On First, © Mapterhorn. This file is offered under the Open Database License 1.0. Trail codes, levels and lift list checked against the resort map; widths (w, metres left and right of the line, evenly spaced) measured on GSI aerial photos.' + (' Changed: the start of F2 (way 507322344) follows the road seen on the GSI photo.' if k == 'furano' else ''),
     trails=trails, pieces=pieces, lifts=lifts, boundary=[[[round(p[0], 6), round(p[1], 6)] for p in r] for r in area['geometry']['coordinates']])
 s = json.dumps(out, ensure_ascii=False, separators=(',', ':')).replace('{"way"', '\n{"way"').replace('{"name"', '\n{"name"').replace('{"code"', '\n{"code"')
 open(f'{repo}/src/data/trails/{k}.json', 'w').write(s + '\n')

@@ -11,6 +11,7 @@ export class Bot {
     const v = Math.max(R.speed, 2), look = 5 + v * 0.75, i = Math.min(r.n - 1, p.i + Math.round(look / 2));
     const amp = Math.min(o.sway, (r.halfWidth[i] || 15) * 0.6), J = this.target(p), off = J ? J.d : amp * Math.sin(((p.s + look) / o.wave) * 2 * Math.PI);
     const dir = R.speed > 1 ? Math.atan2(R.vx, -R.vz) : R.yaw;
+    if (o.solids && v > 1.5) { const ax = Math.sin(dir), az = -Math.cos(dir); this.posts = o.solids().filter(([x, z, q]) => { const dx = x - R.x, dz = z - R.z, f = dx * ax + dz * az, d = Math.abs(-dx * az + dz * ax); return f > -2 && f < v * 2.6 + 6 && d < 9 + q; }); if (this.posts.length) return this.plan(R, forest, dir, v, off, p); }
     if (forest && o.avoid && v > 2 && (R.surf.groom < 0.5 || Math.abs(p.d) > r.halfWidth[i] - 3)) return this.plan(R, forest, dir, v, off, p);
     const tx = r.x[i] - r.tz[i] * off, tz = r.z[i] + r.tx[i] * off;
     const a = wrap(Math.atan2(tx - R.x, -(tz - R.z)) - dir), dist = Math.hypot(tx - R.x, tz - R.z);
@@ -34,7 +35,7 @@ export class Bot {
       const st = c / 8; let x = R.x, z = R.z, a = dir, k = R.steer * kMax, cost = Math.abs(st - R.steer) * 0.7, h = p.i;
       for (let t = 0; t < 2.3; t += 0.1) {
         k += (st * kMax - k) * 0.28; a += k * v * 0.1; x += Math.sin(a) * v * 0.1; z -= Math.cos(a) * v * 0.1;
-        cost += forest.crowding(x, z, 2.1) * (2.6 - t) * 0.35;
+        cost += forest.crowding(x, z, 2.1) * (2.6 - t) * 0.35; if (this.posts) for (const [X, Z, r_] of this.posts) { const D = Math.hypot(x - X, z - Z) - r_; if (D < 2.4) cost += (2.4 - D) * (2.6 - t) * 1.4; }
       }
       project(r, x, z, h, q); const e = q.d - off, hd = wrap(a - Math.atan2(r.tx[q.i], -r.tz[q.i]));
       cost += Math.abs(e) * 0.22 + Math.max(0, Math.abs(q.d) - (r.halfWidth[q.i] + 4)) * 0.6 + Math.abs(hd) * 1.6;
