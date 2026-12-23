@@ -1,0 +1,4 @@
+// node tools/film.mjs out.png '[[gear,run,s,secs,{opts}], ...]' [w h]
+import { open } from './browser.mjs'; import { execFileSync } from 'node:child_process'; const [, , out, spec, W = 1120, H = 630, q = 'high'] = process.argv; const { b, p, errs } = await open('http://localhost:5173/dev.html?q=' + q, { w: +W, h: +H }); const fs = [];
+try { await p.waitForFunction(() => window.film && window.ready, null, { timeout: 90000 }); for (const [g, ...a] of JSON.parse(spec)) { console.log(g, a[0], a[1], JSON.stringify(await p.evaluate(async ([g, a]) => { await window.rider(g); return window.film(...a); }, [g, a]))); const f = out.replace('.png', `-${fs.length}.png`); await p.screenshot({ path: f }); fs.push(f); } } catch (e) { console.log('ERR', e.message.slice(0, 500)); }
+console.log([...new Set(errs)].slice(0, 5).join('\n---\n')); await b.close(); if (fs.length) execFileSync('python3', ['tools/sheet.py', out.replace('.png', '.jpg'), ...fs]);

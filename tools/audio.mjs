@@ -1,0 +1,1 @@
+import { open } from './browser.mjs'; const { b, p, errs } = await open('http://localhost:5173/tools/audio.html'); await p.waitForFunction(() => window.ready); console.table(await p.evaluate(() => window.run())); console.log(errs.slice(0, 3).join('\n')); await b.close();
