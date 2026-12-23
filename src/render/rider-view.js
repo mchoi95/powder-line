@@ -24,11 +24,11 @@ function boardGeo() { const G = plank({ L: 1.56, tip: 0.298, waist: 0.254, tail:
 function poleGeo() { const G = { p: [], n: [], u: [], idx: [] }; cyl(G, [0, 0.06, 0], [0, -0.1, 0], 0.0155, 0.017, 10); cyl(G, [0, 0.05, 0], [0, 0.072, 0], 0.019, 0.015, 10); cyl(G, [0, -1.1, 0], [0, -0.09, 0], 0.0058, 0.0085, 11, 8); cyl(G, [0, -1.045, 0], [0, -1.055, 0], 0.036, 0.03, 10, 14); cyl(G, [0, -1.15, 0], [0, -1.09, 0], 0.002, 0.006, 11, 6); return geo(G); }
 
 const LIT = /* glsl */ `
-vec3 lit(vec3 alb, vec3 n, vec3 wp, float ao, float rough, float spec, float fuzz){
-  vec3 V=normalize(uCam-wp), H=normalize(V+uSun); float ndl=dot(n,uSun), vis=sunVis(wp,n,1.), nv=sat(dot(n,V));
-  vec3 c=alb*(uSunCol*(max(ndl,0.)*.92+.08*sat(ndl+.35))*vis+mix(uGroundAmb*1.9+uSunCol*.10,uSkyAmb,n.y*.5+.5)*ao); // snow bounce from below
-  float a=rough*rough, nh=sat(dot(n,H)), d=nh*nh*(a*a-1.)+1.; c+=uSunCol*vis*sat(ndl)*spec*min(a*a/(3.14*d*d),6.);
-  c+=skyColor(reflect(-V,n)*vec3(1.,1.,1.))*spec*pow(1.-nv,4.)*ao*.8; c+=fuzz*alb*pow(1.-nv,2.5)*(uSkyAmb+uSunCol*vis*.35)*ao; return c; }`;
+vec3 lit(vec3 alb, vec3 n, vec3 wp, float ao, float rough, float spec, float fuzz){ vec3 SC,SD; key(wp,1.,SC,SD); 
+  vec3 V=normalize(uCam-wp), H=normalize(V+SD); float ndl=dot(n,SD), vis=sunVis(wp,n,1.), nv=sat(dot(n,V));
+  vec3 c=alb*(SC*(max(ndl,0.)*.92+.08*sat(ndl+.35))*vis+mix(uGroundAmb*1.9+SC*.10,uSkyAmb,n.y*.5+.5)*ao); // snow bounce from below
+  float a=rough*rough, nh=sat(dot(n,H)), d=nh*nh*(a*a-1.)+1.; c+=SC*vis*sat(ndl)*spec*min(a*a/(3.14*d*d),6.);
+  c+=skyColor(reflect(-V,n)*vec3(1.,1.,1.))*spec*pow(1.-nv,4.)*ao*.8; c+=fuzz*alb*pow(1.-nv,2.5)*(uSkyAmb+SC*vis*.35)*ao; return c; }`;
 
 export class RiderView {
   static async load(U, url) { return new RiderView(U, await loadBin(url)); }

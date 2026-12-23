@@ -103,7 +103,7 @@ const niseko = {
   runs: [
     {
       id: 'cruise', color: '#59b7f2', name: 'Open Window', // PLACEHOLDER – VERIFY
-      kind: 'Flowing groomer', grade: 'Intermediate', snow: 'Combed, with new snow on top',
+      kind: 'Flowing groomer', grade: 'Intermediate', snow: 'New snow on corduroy',
       text: 'Long, soft rollers pointed at Mt Yotei, and one steep drop. When the cloud opens, look up.',
       halfWidth: 22, groom: 1, ice: 0, flatten: 0.8, weather: { storm: 1, open: 'long' },
       jumps: [[250, 0, 0.8, 15, 10, 'roll'], [630, 11, 1.6, 12, 3.6], [760, -11, 1.8, 13, 3.6], [1010, 0, 0.9, 16, 10, 'roll'], [1190, 0, 0.8, 15, 10, 'roll'], [1420, 11, 1.8, 13, 3.8], [1560, -11, 1.9, 13, 3.8], [1745, 9, 1.7, 13, 4], [2250, 0, 0.9, 16, 10, 'roll'], [2510, 10, 1.7, 12, 3.8]],
@@ -111,7 +111,7 @@ const niseko = {
     },
     {
       id: 'birch', color: '#c9a6ff', name: 'Paper Birches', // PLACEHOLDER – VERIFY
-      kind: 'Deep powder birch run', grade: 'Expert', snow: 'Knee deep and still falling',
+      kind: 'Deep birch run', grade: 'Expert', snow: 'Knee deep powder',
       text: 'Pillows, wind lips and white trunks. It is very quiet in here.',
       halfWidth: 15, groom: 0, ice: 0, flatten: 0, groomFrom: 1450, weather: { storm: 1, open: 'glimpse' },
       jumps: [[80, 0, 1.5, 11, 4], [440, 3, 1.9, 12, 4.2], [645, -3, 1.8, 12, 4], [900, 0, 1.2, 12, 6, 'roll'], [985, 3, 2, 12, 4.2], [1130, -3, 1.9, 12, 4.2], [1255, 3, 2, 12, 4.2], [1410, 0, 1.8, 12, 4.2]],
@@ -119,7 +119,7 @@ const niseko = {
     },
     {
       id: 'night', color: '#ffc04d', name: 'Lantern Line', // PLACEHOLDER – VERIFY
-      kind: 'Night run', grade: 'Intermediate', snow: 'Floodlit, snowing hard',
+      kind: 'Night run', grade: 'Intermediate', snow: 'Floodlit, in heavy snow',
       text: 'Lamps down both sides, big flakes in the beams, and nobody else out.',
       halfWidth: 20, groom: 1, ice: 0.1, flatten: 0.78, weather: { storm: 1, night: 1 },
       jumps: [[110, 9, 1.6, 12, 3.6], [330, -9, 1.6, 12, 3.6], [470, 9, 1.9, 13, 3.8], [690, -10, 1.8, 13, 3.8], [880, 0, 0.8, 15, 9, 'roll'], [1070, 10, 1.8, 13, 3.8], [1220, -10, 1.7, 12, 3.8], [1370, 9, 1.8, 13, 3.8]],

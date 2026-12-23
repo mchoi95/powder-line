@@ -4,7 +4,7 @@ import { COMMON, SHADOW, HEIGHT_VS } from './glsl.js';
 
 const SNOW_FS = /* glsl */ `
 uniform sampler2D tTrack0, tTrack1; uniform vec4 uTrack; // centre xz, size0, size1
-uniform float uGlint; uniform vec4 uBase; // centre of the base area and the direction it is groomed in
+uniform float uGlint; uniform vec4 uRider, uBase; // centre of the base area and the direction it is groomed in
 vec3 trackAt(vec2 xz, out vec2 g){ // depth, pile, churn and its gradient
   vec2 d=abs(xz-uTrack.xy); float m=max(d.x,d.y); g=vec2(0.);
   if(m<uTrack.z*.47){ vec2 uv=xz/uTrack.z; float e=1./2048., s=uTrack.z*e; vec3 c=texture(tTrack0,uv).rgb;
@@ -23,7 +23,7 @@ float glints(vec2 xz, vec3 h, vec3 n, float px){
     r+=a*(i==0?1.-f:f); }
   return r;
 }
-vec3 shadeSnow(vec3 wp, vec3 n0, vec4 S, vec4 N, float isCore){
+vec3 shadeSnow(vec3 wp, vec3 n0, vec4 S, vec4 N, float isCore){ vec3 SC,SD; key(wp,0.,SC,SD); 
   vec3 V=normalize(uCam-wp); float dist=distance(uCam,wp); float px=dist*uPix;
   float groom=S.r, ice=S.g*S.r, pow_=S.b, forest=S.a; vec2 xz=wp.xz;
   vec3 n=n0; vec2 g=vec2(0.); float ao=1., rough=1.;
@@ -38,7 +38,7 @@ vec3 shadeSnow(vec3 wp, vec3 n0, vec4 S, vec4 N, float isCore){
     vec2 uv=coreUV(xz), e=1./uCoreN; float d=N.z; vec2 gd=vec2(texture(tNorm,uv+vec2(e.x,0)).z-texture(tNorm,uv-vec2(e.x,0)).z,texture(tNorm,uv+vec2(0,e.y)).z-texture(tNorm,uv-vec2(0,e.y)).z);
     float slope1=length(gd)/(2.*uCore.w); gd/=max(length(gd),1e-4);
     float bd=distance(xz,uBase.xy), merge=smoothstep(4.,12.,abs(bd-118.)); if(bd<118.){ gd=vec2(-uBase.w,uBase.z); d=dot(xz-uBase.xy,gd); slope1=1.; }
-    float keep=merge*(bd<118.?1.:smoothstep(33.,25.,abs(d)))*smoothstep(.72,.9,slope1)*smoothstep(1.3,1.12,slope1)*groom*(1.-ice)*(1.-dug)*(.55+.45*smoothstep(-.12,.1,a.z+b.z*.5));
+    float keep=merge*(bd<118.?1.:smoothstep(33.,25.,abs(d)))*smoothstep(.72,.9,slope1)*smoothstep(1.3,1.12,slope1)*groom*(1.-ice)*(1.-dug)*(1.-.55*smoothstep(.065,.12,pow_))*(.55+.45*smoothstep(-.12,.1,a.z+b.z*.5));
     float ph=d*6.2832/.072, fw=.072/max(px*2.2,1e-4);
     cord=keep*smoothstep(1.8,4.6,fw); g+=gd*sin(ph+c.z*1.6)*.40*cord; ao-=.10*cord*(.5+.5*cos(ph));
     // machine passes: a low seam every 5.4 m, and each pass brushed slightly differently
@@ -50,22 +50,24 @@ vec3 shadeSnow(vec3 wp, vec3 n0, vec4 S, vec4 N, float isCore){
   g+=clamp(tg,-1.6,1.6)*.9; g+=(fine.xy-.5)*tr.b*.9*smoothstep(26.,4.,dist)+c.xy*tr.b*.7*smoothstep(60.,10.,dist);
   n=normalize(n-vec3(g.x,0.,g.y));
   float vis=sunVis(wp,n0,0.);
-  float ndl=dot(n,uSun), ndl0=dot(n0,uSun);
+  float ndl=dot(n,SD), ndl0=dot(n0,SD);
   // light bleeds through snow grains: soft terminator, warm edge, blue depths
   vec3 wrap=vec3(.03,.05,.11)*mix(1.,.35,ice); vec3 dif=max((ndl+wrap)/(1.+wrap),0.); dif*=dif*.25+.75;
   float open=1.-.55*forest*isCore; 
   float up=n.y*.5+.5; vec3 amb=mix(uGroundAmb,uSkyAmb,up)*open*ao; 
+  if(uWx.x>0.){ // flat light: the sky is a touch brighter towards the hidden sun, and the rider shades the snow underneath
+    if(uWx.z<.5) amb*=1.+uWx.x*.62*dot(n.xz,normalize(uSun.xz)); else amb+=SC*.05*open; vec3 rd=wp-uRider.xyz; amb*=1.-.55*uRider.w*exp(-dot(rd.xz,rd.xz)*2.1)*exp(-abs(rd.y)*1.6); }
   amb*=1.-.55*sat(tr.r*2.2); amb+=vec3(.02,.05,.10)*sat(tr.r*3.);
   vec3 alb=mix(vec3(.905,.93,.955),mix(vec3(.27,.41,.55),vec3(.55,.67,.78),smoothstep(.42,.62,texture(tNoise,vec2(N.z*.11,N.w*.16)+a.xy*.05).b)),ice*.9); alb=mix(alb,vec3(.93,.95,.965),sat(tr.b));
-  vec3 col=alb*(uSunCol*dif*vis*ao+amb);
+  vec3 col=alb*(SC*dif*vis*ao+amb);
   // sun reflecting off lit snow lifts nearby shade
-  col+=alb*uSunCol*.035*(1.-vis)*open;
-  vec3 H=normalize(V+uSun); float nh=sat(dot(n,H)), fr=pow(1.-sat(dot(n,V)),5.);
-  col+=uSunCol*vis*(pow(nh,18.)*.05*rough+ice*(pow(nh,260.)*2.4+pow(nh,40.)*.20));
+  col+=alb*SC*.035*(1.-vis)*open;
+  vec3 H=normalize(V+SD); float nh=sat(dot(n,H)), fr=pow(1.-sat(dot(n,V)),5.);
+  col+=SC*vis*(pow(nh,18.)*.05*rough+ice*(pow(nh,260.)*2.4+pow(nh,40.)*.20));
   vec3 R=reflect(-V,n); col+=skyColor(vec3(R.x,abs(R.y),R.z))*(fr*(.10+.50*ice)+ice*.05)*(.35+.65*vis);
   // forward scatter: fresh snow glows looking into a low sun
-  float fs=pow(sat(dot(-V,uSun)),5.); col+=uSunCol*vis*fs*.10*(1.-ice)*vec3(1.,.93,.84);
-  float gl=glints(xz,H,n,px)*uGlint*(1.-ice)*(1.-.55*groom); col+=uSunCol*vis*gl*11.*vec3(1.,.97,.93)+gl*uSkyAmb*(1.-vis)*.8;
+  float fs=pow(sat(dot(-V,SD)),5.); col+=SC*vis*fs*.10*(1.-ice)*vec3(1.,.93,.84);
+  float gl=glints(xz,H,n,px)*uGlint*(1.-ice)*(1.-.55*groom); col+=SC*vis*gl*11.*vec3(1.,.97,.93)+gl*uSkyAmb*(1.-vis)*.8;
   return col;
 }
 `;

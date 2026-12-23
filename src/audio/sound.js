@@ -46,9 +46,9 @@ export class Sound {
     const pd = pw * on * clamp(v / 11) ** 1.1; this.set('powder', pd * (0.36 + 0.26 * clamp(lat, 0, 1.3) + 0.14 * slip), 1150 + v * 80 + lat * 600, pan * 1.2); this.set('float', pd * (0.18 + 0.26 * clamp(load - 0.8, 0, 1.4)), 150 + v * 9); this.set('sift', pd * (0.10 + 0.18 * lat), 4300 + v * 60, -pan * 1.5);
     this.L.flap.s.playbackRate.setTargetAtTime(clamp(0.55 + va * 0.75, 0.4, 1.6), this.c.currentTime, 0.1); this.set('flap', va ** 2 * 0.62 * lerp(1, 0.35, tuck), 320 + va * 260, 0.12); const tr = o.tree || 0; this.set('trees', tr * clamp(v / 14) * 0.9, 480 + v * 34, o.treePan || 0);
     if (fall) { const k = clamp(v / 12); this.set('powder', k * 0.95, 900 + v * 40); this.set('scrape', k * 0.4 * (1 - pw), 700); this.set('float', k * 0.9, 190); }
-    this.set('calm', 0.045 * (1 - clamp(v / 8) * 0.7)); this.hush.frequency.setTargetAtTime(lerp(17000, 6800, pw * 0.8), this.c.currentTime, 0.25);
+    const W = this.wx, st = W?.storm ? W.storm * (1 - 0.8 * W.open) : 0; this.set('calm', 0.045 * (1 - clamp(v / 8) * 0.7) * (1 - 0.45 * st) + st * 0.05 * (W.gust || 0), st ? lerp(520, 300, st) : 520); this.hush.frequency.setTargetAtTime(lerp(17000, 6800, pw * 0.8) * (1 - 0.5 * st), this.c.currentTime, 0.25);
     for (const e of o.events || []) this.event(e.type, e.power, pan);
-    if ((this.bird -= dt) < 0) { this.bird = 9 + this.r() * 22; if (v < 9) this.chirp(); }
+    if ((this.bird -= dt) < 0) { this.bird = 9 + this.r() * 22; if (v < 9 && st < 0.4 && !W?.night) this.chirp(); }
   }
   hit(b, { type = 'bandpass', f = 400, f2, q = 1, g = 0.5, a = 0.004, d = 0.2, pan = 0, rate = 1, send = 0.35, delay = 0 }) {
     const c = this.c, t = c.currentTime + delay, s = c.createBufferSource(), k = c.createBiquadFilter(), e = c.createGain(), p = c.createStereoPanner(); s.buffer = b; s.playbackRate.value = rate; k.type = type; k.frequency.setValueAtTime(f, t); if (f2) k.frequency.exponentialRampToValueAtTime(f2, t + d); k.Q.value = q; e.gain.setValueAtTime(0.0001, t); e.gain.exponentialRampToValueAtTime(g, t + a); e.gain.exponentialRampToValueAtTime(0.0001, t + a + d); p.pan.value = clamp(pan, -1, 1); s.connect(k).connect(e).connect(p); p.connect(this.bus); if (send) { const z = c.createGain(); z.gain.value = send; p.connect(z).connect(this.rev); } s.start(t, this.r() * 2); s.stop(t + a + d + 0.05);
@@ -73,6 +73,8 @@ export class Sound {
   chirp() { // a tit somewhere in the birches
     const p = this.r() * 1.6 - 0.8, f = 4300 + this.r() * 700, n = 2 + (this.r() * 3 | 0); for (let i = 0; i < n; i++) { this.tone(f, f * 0.96, 0.011, 0.13, { delay: i * 0.3, pan: p, send: 1.2, a: 0.02 }); this.tone(f * 0.78, f * 0.76, 0.012, 0.16, { delay: i * 0.3 + 0.15, pan: p, send: 1.2, a: 0.02 }); }
   }
+  // a storm shuts the world out; when the cloud opens you can hear the mountain again
+  weather(w) { this.wx = w; }
   quiet() { for (const k of Object.keys(this.L)) if (k !== 'calm') this.set(k, 0); this.set('calm', 0.05); this.hush.frequency.setTargetAtTime(17000, this.c.currentTime, 0.3); }
   mute(m) { this.out.gain.setTargetAtTime(m ? 0 : 0.9, this.c.currentTime, 0.05); }
 }

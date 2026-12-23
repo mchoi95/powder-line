@@ -74,7 +74,7 @@ function fir(seed) {
   return B.geometry();
 }
 
-function birch(seed) {
+function birch(seed, load = 0) {
   const B = new Builder(), r = rng(seed), white = [0.74, 0.72, 0.69], grey = [0.42, 0.37, 0.37], H = 12.5;
   const trunk = (x, z, h, r0, lx, lz) => {
     let p = [x, -0.2, z]; const N = 8, pts = [p];
@@ -85,6 +85,7 @@ function birch(seed) {
       let c = o, dir = [Math.cos(a), up, Math.sin(a)]; const segs = 3, rr = 0.055 * (1.15 - f) + 0.012;
       for (let s = 0; s < segs; s++) {
         const dl = Math.hypot(...dir), e = c.map((v, q) => v + (dir[q] / dl) * L / segs); tube(B, c, e, rr * (1 - s / segs * 0.7), rr * (1 - (s + 1) / segs * 0.75), 4, grey, grey, 0.85, 0);
+        if (load && dir[1] / dl < 0.93) { const q = 0.03 + rr * (1.5 - 0.3 * s), up = (v) => [v[0], v[1] + q * 0.75, v[2]]; tube(B, up(c), up(e), q * (s ? 1 : 0.7), q * (s === segs - 1 ? 0.45 : 0.95), 5, SNOWC, SNOWC, 1, 0); }
         const fans = s ? 3 : 1; for (let k = 0; k < fans; k++) spray(e, a + (r() - 0.5) * 2.1, L * (0.42 + r() * 0.24), 0.42 + r() * 0.75);
         c = e; dir = [dir[0] + (r() - 0.5) * 0.4, dir[1] - 0.12 + (r() - 0.5) * 0.2, dir[2] + (r() - 0.5) * 0.4];
       }
@@ -103,28 +104,28 @@ function birch(seed) {
 
 export const TREE_W = 3.75, TREE_H = 14.6;
 const TREE_LIGHT = /* glsl */ `
-vec3 shadeTree(vec3 alb, float snow, vec3 n, float ao, vec3 wp, float up, float treeH){
-  vec3 V=normalize(uCam-wp); float vis=sunVis(wp,n,up); vec2 oe=coreUV(wp.xz); oe=min(oe,1.-oe); if(min(oe.x,oe.y)<0.) vis*=.35+.4*sat(up/10.); float ndl=dot(n,uSun);
+vec3 shadeTree(vec3 alb, float snow, vec3 n, float ao, vec3 wp, float up, float treeH){ vec3 SC,SD; key(wp,up,SC,SD); 
+  vec3 V=normalize(uCam-wp); float vis=sunVis(wp,n,up); vec2 oe=coreUV(wp.xz); oe=min(oe,1.-oe); if(min(oe.x,oe.y)<0.) vis*=.35+.4*sat(up/10.); float ndl=dot(n,SD);
   vec3 wrap=mix(vec3(.18),vec3(.16,.20,.30),snow); vec3 d=max((ndl+wrap)/(1.+wrap),0.);
   vec2 uv=coreUV(wp.xz); float dens=texture(tSnow,clamp(uv,0.,1.)).a; float deep=mix(1.,.42+.58*sat(up/9.),dens);
-  vec3 amb=mix(uGroundAmb*1.15,uSkyAmb,n.y*.5+.5)*deep;
-  vec3 c=alb*(uSunCol*d*vis+amb)*ao;
-  float back=pow(sat(dot(-V,uSun)),4.); c+=uSunCol*vis*back*(.10+.22*snow)*alb*(1.-.5*ao)*vec3(1.,.92,.8);
+  vec3 amb=mix(uGroundAmb*1.15,uSkyAmb,n.y*.5+.5)*deep; if(uWx.z>.5) amb+=SC*.07;
+  vec3 c=alb*(SC*d*vis+amb)*ao;
+  float back=pow(sat(dot(-V,SD)),4.); c+=SC*vis*back*(.10+.22*snow)*alb*(1.-.5*ao)*vec3(1.,.92,.8);
   return c;
 }`;
 
 export class Trees {
-  constructor(U, forest, q, renderer, outer) {
+  constructor(U, forest, q, renderer, outer, load = 0) {
     this.outer = outer;
     this.U = U; this.forest = forest; this.q = q; this.group = new THREE.Group(); this.shadowGroup = new THREE.Group();
-    this.geo = [fir(1), fir(5), fir(9), birch(3), birch(7), birch(8)];
+    this.geo = [fir(1), fir(5), fir(9), birch(3, load), birch(7, load), birch(8, load)]; this.load = load;
     const tex = foliageTexture(); this.tris = this.geo.map((g) => g.index.count / 3);
     this.bake(renderer, tex); this.meshes(tex); this.billboards();
   }
   bake(renderer, tex) {
     const cw = this.q.treeTex, ch = cw * 2, A = (this.angles = 8);
     const rt = (this.atlas = new THREE.WebGLRenderTarget(cw * A, ch * 6, { count: 2, samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter })); rt.textures.forEach((t) => (t.anisotropy = 4));
-    const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { tFol: { value: tex }, tNoise: this.U.tNoise },
+    const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { tFol: { value: tex }, tNoise: this.U.tNoise, uLoad: { value: this.load } },
       vertexShader: `in vec4 aCol; in vec3 aUv; out vec3 vN,vP; out vec4 vC; out vec3 vU; void main(){ vN=normal; vC=aCol; vU=aUv; vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
       fragmentShader: `precision highp float; in vec3 vN,vP; in vec4 vC; in vec3 vU; uniform sampler2D tFol,tNoise; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
         ${TREE_ALB} void main(){ vec3 a; float s; vec3 n=normalize(vN); treeAlbedo(a,s,n); o0=vec4(sqrt(a),1.); o1=vec4(n*.5+.5,vC.a*.86+s*.12); }` });
@@ -134,7 +135,7 @@ export class Trees {
     renderer.setRenderTarget(old); renderer.autoClear = ac; renderer.setClearColor(oc, oa); mat.dispose();
   }
   meshes(tex) {
-    const max = (this.maxNear = 420), Uu = { ...this.U, tFol: { value: tex }, uLod: { value: new THREE.Vector2(this.q.treeNear, this.q.treeNear + 6) }, uSubject: { value: (this.subject = new THREE.Vector3(1e5, 0, 0)) } }; this.uLod = Uu.uLod;
+    const max = (this.maxNear = 420), Uu = { ...this.U, tFol: { value: tex }, uLoad: { value: this.load }, uLod: { value: new THREE.Vector2(this.q.treeNear, this.q.treeNear + 6) }, uSubject: { value: (this.subject = new THREE.Vector3(1e5, 0, 0)) } }; this.uLod = Uu.uLod;
     const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: Uu,
       vertexShader: COMMON + `uniform vec2 uLod; in vec4 aCol, iA; in vec3 aUv; in vec2 iB; out vec3 vN,vP,vW; out vec4 vC; out vec3 vU; out vec2 vL;
         void main(){ float c=cos(iB.x), s=sin(iB.x); mat3 R=mat3(c,0.,-s,0.,1.,0.,s,0.,c); vP=position; vec3 p=position; float sw=aUv.z*step(0.,aUv.z)*(aUv.z<1.9?1.:0.); p.xz+=sw*.035*vec2(sin(uTime*1.3+iA.x+p.y),cos(uTime*1.1+iA.z)); vW=R*p*iA.w+iA.xyz-vec3(0.,.35*iA.w,0.); vN=R*normal; vC=aCol; vU=aUv; vL=vec2(1.-smoothstep(uLod.x,uLod.y,distance(iA.xyz,uCam)),iA.y); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
@@ -182,12 +183,13 @@ export class Trees {
   }
 }
 const TREE_ALB = /* glsl */ `
+uniform float uLoad;
 void treeAlbedo(out vec3 a, out float snow, inout vec3 n){
   vec4 t=texture(tFol,vec2(vU.x,1.-vU.y*0.-0.)*0.+vec2(vU.x,vU.y)); 
   bool solid=vC.r<.99; if(!solid&&t.a<.38) discard;
-  a=solid?vC.rgb:t.rgb*vec3(.92); snow=solid?step(.85,vC.r):smoothstep(.35,.6,t.g);
+  a=solid?vC.rgb:t.rgb*vec3(.92); snow=solid?step(.85,vC.r):smoothstep(.35,.6,t.g); if(!solid&&uLoad>0.){ float k=uLoad*(vU.x>.5?.62:.34)*smoothstep(-.2,.7,n.y+.7*(texture(tNoise,vP.xz*.6+vP.y*.3).b-.3)); a=mix(a,vec3(.88,.91,.95),k); snow=max(snow,k); }
   if(vU.z>1.9){ // birch bark: dark lenticels and peeling bands
     vec2 q=vec2(atan(vN.z,vN.x)*.35,vP.y); float k=texture(tNoise,q*vec2(.22,.85)).b; float m=smoothstep(.60,.67,k)+smoothstep(.62,.70,texture(tNoise,q*vec2(.09,2.2)).b)*.7; a=mix(a,vec3(.10,.09,.085),sat_(m)*.85); a*=.88+.24*texture(tNoise,q*3.).b; }
-  float cap=smoothstep(.45,.8,n.y+.25*(texture(tNoise,vP.xz*.4+vP.y*.13).b-.5)); if(solid&&snow<.5){ a=mix(a,vec3(.90,.93,.96),cap); snow=max(snow,cap); }
+  float cap=smoothstep(.45-.30*uLoad,.8-.25*uLoad,n.y+.25*(texture(tNoise,vP.xz*.4+vP.y*.13).b-.5)); if(solid&&snow<.5){ a=mix(a,vec3(.90,.93,.96),cap); snow=max(snow,cap); }
   if(snow>.5&&solid){ vec3 q=texture(tNoise,vP.xz*.35+vP.y*.21).rgb-.5; vec3 q2=texture(tNoise,vP.zx*1.3+vP.y*.6).rgb-.5; n=normalize(n+vec3(q.x,0.,q.y)*1.1+vec3(q2.x,q2.z*.5,q2.y)*.7); a*=.90+.22*(q.b+.5); }
 }`.replace('sat_(m)', 'clamp(m,0.,1.)').replace('vec2(vU.x,1.-vU.y*0.-0.)*0.+vec2(vU.x,vU.y)', 'vU.xy');
