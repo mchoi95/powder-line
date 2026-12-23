@@ -1,7 +1,7 @@
 // Plays the real game in a browser. node tools/play.mjs prefix '[ops...]' [w h mobile q]
 // ops: ["menu"] ["ride",run,gear] ["go",seconds] ["key",code,down] ["force",{..}|null] ["shot"] ["info"] ["auto",opts]
 import { open } from './browser.mjs'; import { execFileSync } from 'node:child_process'; const [, , out, spec, W = 1120, H = 630, mob = '', q = 'high'] = process.argv; const { b, p, errs } = await open(`http://localhost:${process.env.PORT || 5173}/?noscale&fast&q=${q}`, { w: +W, h: +H, mobile: !!mob }); const fs = [];
-try { await p.waitForFunction(() => window.PL?.ready, null, { timeout: 90000 }); await p.evaluate(() => { PL.manual = true; }); await p.waitForTimeout(1000);
+try { await p.waitForFunction(() => window.PL?.ready, null, { timeout: 90000 }); await p.evaluate(() => { PL.manual = true; }); await p.waitForTimeout(1000); if (mob) await p.evaluate(() => PL.E.resize(innerWidth, innerHeight, 1));
   for (const [op, ...a] of JSON.parse(spec)) { const t = Date.now(); let r = '';
     if (op === 'ride') r = await p.evaluate(([run, g]) => { PL.set(run, g); PL.toTop(); }, a); else if (op === 'auto') await p.evaluate((o) => { PL.auto = o !== false; PL.botOpts = o; }, a[0]);
     else if (op === 'go') r = await p.evaluate((s) => { const r = PL.E.render; PL.E.render = () => {}; for (let t = 0; t < s - 1 / 60; t += 1 / 60) { PL.step(1 / 60); if (PL.stopOn && PL.R.mode === PL.stopOn) break; } PL.E.render = r; PL.E.casReady = false; PL.step(1 / 60); return ''; }, a[0]); else if (op === 'key') a[1] ? await p.keyboard.down(a[0]) : await p.keyboard.up(a[0]); else if (op === 'force') await p.evaluate((o) => { PL.force = o; }, a[0]); else if (op === 'eval') r = await p.evaluate(a[0]); else if (op === 'click') await p.click(a[0]);

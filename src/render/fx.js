@@ -12,7 +12,7 @@ export class Fx {
       vertexShader: COMMON + SHADOW.replace('float th=hash12(gl_FragCoord.xy)*6.283;', 'float th=1.;') + `in vec4 iA,iB; out vec2 vU; out vec4 vC; out float vD,vS; void main(){ // iB: size, alpha, stretch, seed
         vec4 c=viewMatrix*vec4(iA.xyz,1.); float a=iB.w*6.283, k=cos(a), s=sin(a); vec2 q=mat2(k,s,-s,k)*position.xy; c.xy+=q*iB.x*2.; vU=position.xy*2.; vD=-c.z; vS=iB.w; float vis=sunVis(iA.xyz,vec3(0.,1.,0.),.6); vec3 V=normalize(iA.xyz-uCam); float m=max(dot(V,uSun),0.);
         vec3 col=uSkyAmb*1.25+uGroundAmb*.7+uSunCol*vis*(.47+.60*pow(m,3.)+1.6*pow(m,14.)); vC=vec4(aerial(col*.95,iA.xyz),iB.y); gl_Position=projectionMatrix*c; if(iB.y<=0.) gl_Position=vec4(2.); }`,
-      fragmentShader: COMMON + `in vec2 vU; in vec4 vC; in float vD,vS; uniform sampler2D tDepth; uniform vec2 uP,uHalf; out vec4 o; void main(){ float r=dot(vU,vU); if(r>1.) discard; float z=texture(tDepth,gl_FragCoord.xy/uHalf).r; float lz=uP.x/(uP.y-z*1.); lz=uP.x*uP.y/(uP.y-z*(uP.y-uP.x)); float n=texture(tNoise,vU*.16+vS*7.).b; float d=pow(1.-r,1.5)*smoothstep(.22,.66,n+.30*(1.-r)); float a=vC.a*d*sat((lz-vD)*3.5+.15)*smoothstep(.35,1.2,vD); o=vec4(vC.rgb*a,a); }` });
+      fragmentShader: COMMON + `in vec2 vU; in vec4 vC; in float vD,vS; uniform sampler2D tDepth; uniform vec2 uP,uHalf; out vec4 o; void main(){ float r=dot(vU,vU); if(r>1.) discard; float z=texture(tDepth,gl_FragCoord.xy/uHalf).r; float lz=uP.x/(uP.y-z*1.); lz=uP.x*uP.y/(uP.y-z*(uP.y-uP.x)); float n=texture(tNoise,vU*.16+vS*7.).b; float d=pow(1.-r,1.5)*smoothstep(.22,.66,n+.30*(1.-r)); float a=vC.a*d*sat((lz-vD)*3.5+.15)*smoothstep(.35,1.,vD)*(.14+.86*smoothstep(1.2,3.9,vD)); o=vec4(vC.rgb*a,a); }` });
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; E.sprayScene.add(m);
     // bright crystals live in the main pass so they stay needle sharp
     const cg = (this.cg = new THREE.InstancedBufferGeometry()); cg.index = base.index; cg.setAttribute('position', base.attributes.position); this.C = Math.floor(N * 0.6); this.ca = new THREE.InstancedBufferAttribute(new Float32Array(this.C * 4), 4); this.ca.setUsage(THREE.DynamicDrawUsage); cg.setAttribute('iA', this.ca); cg.instanceCount = 0; this.cp = new Float32Array(this.C * 8); this.ch = 0;
@@ -29,7 +29,7 @@ export class Fx {
 
   ride(R, view, dt, T) {
     const c = view.pose.contacts, n = view.pose.n, rnd = Math.random, S = R.surf, sp = R.speed, pw = smooth(0.08, 0.26, S.powder || 0);
-    if (R.mode === 'fall') { const k = this.rate('fall', clamp(sp * 14, 0, 220), dt); for (let i = 0; i < k; i++) { const a = rnd() * 6.28, q = 0.3 + rnd() * 0.8; this.puff(R.x + Math.cos(a) * 0.5, R.ground + 0.1, R.z + Math.sin(a) * 0.5, R.vx * 0.6 + Math.cos(a) * q * 2, 0.8 + rnd() * 2.4, R.vz * 0.6 + Math.sin(a) * q * 2, 0.16 + rnd() * 0.35, 0.8 + rnd() * 1.1, 1); if (rnd() < 0.7) this.bit(R.x, R.ground + 0.2, R.z, R.vx * 0.7 + (rnd() - 0.5) * 5, 1 + rnd() * 4, R.vz * 0.7 + (rnd() - 0.5) * 5, 0.006 + rnd() * 0.02, 1.2); }
+    if (R.mode === 'fall') { const k = this.rate('fall', clamp(sp * 7, 0, 85), dt); for (let i = 0; i < k; i++) { const a = rnd() * 6.28, q = 0.3 + rnd() * 0.8; this.puff(R.x + Math.cos(a) * 0.5, R.ground + 0.1, R.z + Math.sin(a) * 0.5, R.vx * (0.1 + 0.4 * rnd()) + Math.cos(a) * q * 2, 0.6 + rnd() * 1.8, R.vz * (0.1 + 0.4 * rnd()) + Math.sin(a) * q * 2, 0.16 + rnd() * 0.35, 0.8 + rnd() * 1.1, 1); if (rnd() < 0.7) this.bit(R.x, R.ground + 0.2, R.z, R.vx * 0.7 + (rnd() - 0.5) * 5, 1 + rnd() * 4, R.vz * 0.7 + (rnd() - 0.5) * 5, 0.006 + rnd() * 0.02, 1.2); }
       if (this.last) { this.dist = (this.dist || 0) + sp * dt; if (this.dist > 0.25) { this.dist = 0; this.E.tracks.add(this.last[0], this.last[1], R.x, R.z, 0.34, 0.03 + S.powder * 0.4, 0.04, 0.04, 1, 0.9); this.last = [R.x, R.z]; } } else this.last = [R.x, R.z]; this.prev.length = 0; return; }
     this.last = null;
     if (!R.contact || !c.length) { this.prev.length = 0; return; }
@@ -37,7 +37,7 @@ export class Fx {
     for (const [i, k] of c.entries()) {
       const wt = c.length > 1 ? (k.inside ? 0.28 : 0.72) : 1;
       // skidding throws a fan sideways, a clean carve only a fine rooster tail behind the foot
-      const skid = clamp(R.scrub * 0.016, 0, 3.2), carve = R.carve * Math.abs(R.lat) * sp * 0.0042, loose = lerp(1, 0.32, S.ice);
+      const skid = clamp(R.scrub * 0.016, 0, 3.2), carve = R.carve * Math.abs(R.lat) * sp * 0.0042, loose = lerp(1, 0.2, S.ice);
       let m = this.rate('m' + i, (skid * 1500 + carve * 620) * wt * hard * loose + pw * clamp(sp - 1.5, 0, 14) * (0.7 + 1.9 * Math.abs(R.lat) / 8 + 1.4 * Math.abs(Math.sin(R.slip))) * 58 * wt, dt);
       while (m--) {
         const t = pw > 0.5 ? lerp(-0.2, 0.75, rnd()) : Math.abs(R.slip) > 0.12 ? lerp(-0.85, 0.75, rnd()) : lerp(-0.85, 0.05, rnd() ** 1.6), e = pw > 0.4 && rnd() < 0.36 ? -out : out, h = Math.abs(R.vl), j = rnd();
@@ -58,7 +58,7 @@ export class Fx {
         this.prev[i] = [x, z]; }); this.prev.length = c.length;
     }
   }
-  burst(x, y, z, vx, vz, n, pow = 1) { for (let i = 0; i < n * (this.N / 5200); i++) { const a = Math.random() * 6.28, q = Math.random() * 2.6 * pow; this.puff(x + Math.cos(a) * 0.3, y, z + Math.sin(a) * 0.3, vx * 0.5 + Math.cos(a) * q, 0.4 + Math.random() * 2 * pow, vz * 0.5 + Math.sin(a) * q, 0.12 + Math.random() * 0.25, 0.7 + Math.random() * 0.9, 1); if (i % 2) this.bit(x, y, z, vx * 0.6 + Math.cos(a) * q * 1.6, 1 + Math.random() * 3 * pow, vz * 0.6 + Math.sin(a) * q * 1.6, 0.005 + Math.random() * 0.012, 0.9); } }
+  burst(x, y, z, vx, vz, n, pow = 1) { for (let i = 0; i < n * (this.N / 5200); i++) { const a = Math.random() * 6.28, q = Math.random() * 2.6 * pow; this.puff(x + Math.cos(a) * 0.3, y, z + Math.sin(a) * 0.3, vx * (0.05 + 0.4 * Math.random()) + Math.cos(a) * q, 0.4 + Math.random() * 2 * pow, vz * (0.05 + 0.4 * Math.random()) + Math.sin(a) * q, 0.12 + Math.random() * 0.25, 0.7 + Math.random() * 0.9, 1); if (i % 2) this.bit(x, y, z, vx * 0.6 + Math.cos(a) * q * 1.6, 1 + Math.random() * 3 * pow, vz * 0.6 + Math.sin(a) * q * 1.6, 0.005 + Math.random() * 0.012, 0.9); } }
   update(dt, T) {
     const { p, vel, life, max, size, kind, seed } = this, A = this.a.array, B = this.b.array; let n = 0;
     for (let i = 0; i < this.N; i++) { if (life[i] <= 0) continue; life[i] -= dt; const o = i * 3, k = kind[i], d = Math.exp(-(k ? 2.1 : 3.2) * dt); vel[o] *= d; vel[o + 1] = vel[o + 1] * d - (k ? 1.7 : 3.4) * dt; vel[o + 2] *= d; p[o] += (vel[o] + 0.35) * dt; p[o + 1] += vel[o + 1] * dt; p[o + 2] += (vel[o + 2] + 0.2) * dt; const t = 1 - Math.max(0, life[i]) / max[i], s = size[i] * (1 + t * (k ? 3.1 : 3.6)), a = (k ? 0.42 : 0.55) * Math.min(1, t * 16) * (1 - t) ** 1.35; A[n * 4] = p[o]; A[n * 4 + 1] = p[o + 1]; A[n * 4 + 2] = p[o + 2]; A[n * 4 + 3] = 0; B[n * 4] = s; B[n * 4 + 1] = a; B[n * 4 + 2] = 0; B[n * 4 + 3] = seed[i]; n++; }

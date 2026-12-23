@@ -9,7 +9,7 @@ const v = (x) => ({ value: x }), V3 = THREE.Vector3;
 
 export class Engine {
   constructor(canvas, q) {
-    this.q = q; const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, depth: false })); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false; r.setClearColor(0, 1);
+    this.q = q; const r = (this.r = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance', stencil: false, depth: false })); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.toneMapping = THREE.NoToneMapping; r.info.autoReset = false; r.setClearColor(0, 1);
     this.scene = new THREE.Scene(); this.shadowScene = new THREE.Scene(); this.sprayScene = new THREE.Scene();
     [this.scene, this.shadowScene, this.sprayScene].forEach((s) => (s.matrixWorldAutoUpdate = true));
     this.camera = new THREE.PerspectiveCamera(56, 1, 0.12, 70000); this.post = new Post(r, q); this.scale = 1; this.frame = 0; this.camera.position.set(0, 0, 0);
@@ -22,7 +22,7 @@ export class Engine {
       tCas0: v(null), tCas1: v(null), uCasM0: v(new THREE.Matrix4()), uCasM1: v(new THREE.Matrix4()), uCasP: v(new THREE.Vector4(1 / q.shadow, 1 / q.shadow, 46, 58)), tTrack0: v(null), tTrack1: v(null), uTrack: v(new THREE.Vector4(0, 0, q.trackSize, q.trackSize * 5)), uPix: v(0.001), uGlint: v(q.glint), uRes: v(new THREE.Vector2()) });
     this.cas = [11, 60].map((R, i) => { const d = new THREE.DepthTexture(q.shadow, q.shadow, THREE.UnsignedIntType); d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; const rt = new THREE.WebGLRenderTarget(q.shadow, q.shadow, { depthTexture: d }); U['tCas' + i].value = d; const cam = new THREE.OrthographicCamera(-R, R, R, -R, 1, 420); return { R, rt, cam }; });
     this.tracks = new Tracks(this.r, q); this.tracks.uni.tNoise.value = w.noise; U.tTrack0.value = this.tracks.levels[0].rt.texture; U.tTrack1.value = this.tracks.levels[1].rt.texture;
-    this.trees = new Trees(U, forest, q, this.r); this.bakeShade(w, T);
+    this.trees = new Trees(U, forest, q, this.r, q.outerTrees ? forest.outside(T) : null); this.bakeShade(w, T);
     this.snow = new SnowField(U, w, T, q); this.scene.add(this.snow.mesh, this.snow.far, this.trees.group); this.shadowScene.add(this.trees.shadowGroup);
     this.snow.mesh.renderOrder = 2; this.snow.far.children.forEach((c) => (c.renderOrder = 3)); this.scene.add(this.sky());
   }

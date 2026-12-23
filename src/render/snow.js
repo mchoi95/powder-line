@@ -55,7 +55,7 @@ vec3 shadeSnow(vec3 wp, vec3 n0, vec4 S, vec4 N, float isCore){
   float open=1.-.55*forest*isCore; 
   float up=n.y*.5+.5; vec3 amb=mix(uGroundAmb,uSkyAmb,up)*open*ao; 
   amb*=1.-.55*sat(tr.r*2.2); amb+=vec3(.02,.05,.10)*sat(tr.r*3.);
-  vec3 alb=mix(vec3(.905,.93,.955),vec3(.70,.80,.90),ice*.75); alb=mix(alb,vec3(.93,.95,.965),sat(tr.b));
+  vec3 alb=mix(vec3(.905,.93,.955),mix(vec3(.27,.41,.55),vec3(.55,.67,.78),smoothstep(.42,.62,texture(tNoise,vec2(N.z*.11,N.w*.16)+a.xy*.05).b)),ice*.9); alb=mix(alb,vec3(.93,.95,.965),sat(tr.b));
   vec3 col=alb*(uSunCol*dif*vis*ao+amb);
   // sun reflecting off lit snow lifts nearby shade
   col+=alb*uSunCol*.035*(1.-vis)*open;

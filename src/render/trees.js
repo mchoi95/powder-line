@@ -104,7 +104,7 @@ function birch(seed) {
 export const TREE_W = 3.75, TREE_H = 14.6;
 const TREE_LIGHT = /* glsl */ `
 vec3 shadeTree(vec3 alb, float snow, vec3 n, float ao, vec3 wp, float up, float treeH){
-  vec3 V=normalize(uCam-wp); float vis=sunVis(wp,n,up); float ndl=dot(n,uSun);
+  vec3 V=normalize(uCam-wp); float vis=sunVis(wp,n,up); vec2 oe=coreUV(wp.xz); oe=min(oe,1.-oe); if(min(oe.x,oe.y)<0.) vis*=.35+.4*sat(up/10.); float ndl=dot(n,uSun);
   vec3 wrap=mix(vec3(.18),vec3(.16,.20,.30),snow); vec3 d=max((ndl+wrap)/(1.+wrap),0.);
   vec2 uv=coreUV(wp.xz); float dens=texture(tSnow,clamp(uv,0.,1.)).a; float deep=mix(1.,.42+.58*sat(up/9.),dens);
   vec3 amb=mix(uGroundAmb*1.15,uSkyAmb,n.y*.5+.5)*deep;
@@ -114,7 +114,8 @@ vec3 shadeTree(vec3 alb, float snow, vec3 n, float ao, vec3 wp, float up, float 
 }`;
 
 export class Trees {
-  constructor(U, forest, q, renderer) {
+  constructor(U, forest, q, renderer, outer) {
+    this.outer = outer;
     this.U = U; this.forest = forest; this.q = q; this.group = new THREE.Group(); this.shadowGroup = new THREE.Group();
     this.geo = [fir(1), fir(5), fir(9), birch(3), birch(7), birch(8)];
     const tex = foliageTexture(); this.tris = this.geo.map((g) => g.index.count / 3);
@@ -133,18 +134,19 @@ export class Trees {
     renderer.setRenderTarget(old); renderer.autoClear = ac; renderer.setClearColor(oc, oa); mat.dispose();
   }
   meshes(tex) {
-    const max = (this.maxNear = 420), Uu = { ...this.U, tFol: { value: tex }, uLod: { value: new THREE.Vector2(this.q.treeNear, this.q.treeNear + 6) } }; this.uLod = Uu.uLod;
+    const max = (this.maxNear = 420), Uu = { ...this.U, tFol: { value: tex }, uLod: { value: new THREE.Vector2(this.q.treeNear, this.q.treeNear + 6) }, uSubject: { value: (this.subject = new THREE.Vector3(1e5, 0, 0)) } }; this.uLod = Uu.uLod;
     const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: Uu,
       vertexShader: COMMON + `uniform vec2 uLod; in vec4 aCol, iA; in vec3 aUv; in vec2 iB; out vec3 vN,vP,vW; out vec4 vC; out vec3 vU; out vec2 vL;
         void main(){ float c=cos(iB.x), s=sin(iB.x); mat3 R=mat3(c,0.,-s,0.,1.,0.,s,0.,c); vP=position; vec3 p=position; float sw=aUv.z*step(0.,aUv.z)*(aUv.z<1.9?1.:0.); p.xz+=sw*.035*vec2(sin(uTime*1.3+iA.x+p.y),cos(uTime*1.1+iA.z)); vW=R*p*iA.w+iA.xyz-vec3(0.,.35*iA.w,0.); vN=R*normal; vC=aCol; vU=aUv; vL=vec2(1.-smoothstep(uLod.x,uLod.y,distance(iA.xyz,uCam)),iA.y); gl_Position=projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-      fragmentShader: COMMON + SHADOW + `in vec3 vN,vP,vW; in vec4 vC; in vec3 vU; in vec2 vL; uniform sampler2D tFol; out vec4 o; ${TREE_ALB} ${TREE_LIGHT}
-        void main(){ float dn=hash12(gl_FragCoord.xy); if(dn>vL.x||dn>smoothstep(1.2,4.2,distance(vW,uCam))) discard; vec3 a; float s; vec3 n=normalize(vN); treeAlbedo(a,s,n); if(vU.y<.93&&vU.y>.05||vU.z>.001) { if(dot(n,uCam-vW)<0.) n=normalize(n+normalize(uCam-vW)*.6); }
+      fragmentShader: COMMON + SHADOW + `in vec3 vN,vP,vW; in vec4 vC; in vec3 vU; in vec2 vL; uniform sampler2D tFol; uniform vec3 uSubject; out vec4 o; ${TREE_ALB} ${TREE_LIGHT}
+        void main(){ float dn=hash12(gl_FragCoord.xy); if(dn>vL.x) discard; float bq=clamp(texture(tNoise,vP.xz*.31+vP.y*vec2(.17,.23)).b*1.5-.25,.02,.98); if(bq>smoothstep(1.,2.6,distance(vW,uCam))) discard;
+          vec3 cs=uSubject-uCam; float cl=length(cs); cs/=cl; float ct=dot(vW-uCam,cs); if(ct>0.&&ct<cl-.4){ float off=length(vW-uCam-cs*ct); if(bq>smoothstep(.75,2.,off)) discard; } vec3 a; float s; vec3 n=normalize(vN); treeAlbedo(a,s,n); if(vU.y<.93&&vU.y>.05||vU.z>.001) { if(dot(n,uCam-vW)<0.) n=normalize(n+normalize(uCam-vW)*.6); }
           o=vec4(aerial(shadeTree(a,s,n,vC.a,vW,vW.y-vL.y,14.),vW),1.); }` });
     this.near = this.geo.map((g) => { const ig = new THREE.InstancedBufferGeometry(); ig.index = g.index; for (const k in g.attributes) ig.setAttribute(k, g.attributes[k]); const a = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(max * 2), 2); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); ig.setAttribute('iA', a); ig.setAttribute('iB', b); ig.instanceCount = 0; const m = new THREE.Mesh(ig, mat); m.frustumCulled = false; this.group.add(m); return { ig, a, b }; });
   }
   billboards() {
-    const F = this.forest, C = 180, map = new Map();
-    for (let i = 0; i < F.n; i++) { const k = Math.floor(F.data[i * 6] / C) + ',' + Math.floor(F.data[i * 6 + 2] / C); if (!map.has(k)) map.set(k, []); map.get(k).push(i); }
+    const map = new Map(), put = (D, C, tag) => { for (let o = 0; o < D.length; o += 6) { const k = tag + Math.floor(D[o] / C) + ',' + Math.floor(D[o + 2] / C); if (!map.has(k)) map.set(k, { D, list: [], out: !!tag }); map.get(k).list.push(o); } };
+    put(this.forest.data, 180, ''); if (this.outer) put(this.outer, 400, 'o');
     const base = new THREE.PlaneGeometry(1, 1), u = { ...this.U, tA: { value: this.atlas.textures[0] }, tB: { value: this.atlas.textures[1] }, uLod: this.uLod };
     const VS = (shadow) => COMMON + `uniform vec2 uLod; uniform vec3 uFwd; in vec4 iA; in vec2 iB; out vec3 vW; out vec2 vUv; out vec4 vX; flat out vec2 vCell; flat out vec2 vR;
       void main(){ vec3 b=iA.xyz-vec3(0.,.35*iA.w,0.); float s=iA.w; vec3 to=${shadow ? 'uSun' : 'uCam-b'}; float d=distance(uCam,iA.xyz); vec2 h=normalize(to.xz); vec3 rt=vec3(-h.y,0.,h.x); vec2 q=position.xy+vec2(0.,.5);
@@ -157,12 +159,12 @@ export class Trees {
         o=vec4(aerial(shadeTree(alb,snow,n,min(b.a/max(a.a,.3),1.),vW,up,14.),vW),1.); }` });
     this.smat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: u, vertexShader: VS(true), fragmentShader: COMMON + cell + `out vec4 o; void main(){ if(texture(tA,cuv(step(.5,vCell.y))).a<.4) discard; o=vec4(1.); }` });
     this.chunks = [];
-    for (const list of map.values()) {
+    for (const { D: d, list, out } of map.values()) {
       const n = list.length, a = new Float32Array(n * 4), b = new Float32Array(n * 2); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
-      list.forEach((i, k) => { const o = i * 6, d = F.data; a.set([d[o], d[o + 1], d[o + 2], d[o + 3]], k * 4); b.set([d[o + 5], d[o + 4]], k * 2); x0 = Math.min(x0, d[o]); x1 = Math.max(x1, d[o]); y0 = Math.min(y0, d[o + 1]); y1 = Math.max(y1, d[o + 1]); z0 = Math.min(z0, d[o + 2]); z1 = Math.max(z1, d[o + 2]); });
+      list.forEach((o, k) => { a.set([d[o], d[o + 1], d[o + 2], d[o + 3]], k * 4); b.set([d[o + 5], d[o + 4]], k * 2); x0 = Math.min(x0, d[o]); x1 = Math.max(x1, d[o]); y0 = Math.min(y0, d[o + 1]); y1 = Math.max(y1, d[o + 1]); z0 = Math.min(z0, d[o + 2]); z1 = Math.max(z1, d[o + 2]); });
       const g = new THREE.InstancedBufferGeometry(); g.index = base.index; g.setAttribute('position', base.attributes.position); g.setAttribute('iA', new THREE.InstancedBufferAttribute(a, 4)); g.setAttribute('iB', new THREE.InstancedBufferAttribute(b, 2)); g.instanceCount = n;
       const c = new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2 + 7, (z0 + z1) / 2); g.boundingSphere = new THREE.Sphere(c, Math.hypot(x1 - x0, y1 - y0 + 18, z1 - z0) / 2 + 4);
-      const m = new THREE.Mesh(g, this.mat), sm = new THREE.Mesh(g, this.smat); this.group.add(m); sm.visible = false; this.shadowGroup.add(sm); this.chunks.push({ m, sm, c, r: g.boundingSphere.radius, n, full: n });
+      const m = new THREE.Mesh(g, this.mat), sm = new THREE.Mesh(g, this.smat); this.group.add(m); sm.visible = false; if (!out) this.shadowGroup.add(sm); this.chunks.push({ m, sm, c, r: g.boundingSphere.radius, n, full: n });
     }
     this.last = new THREE.Vector3(1e9, 0, 0);
   }
