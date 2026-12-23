@@ -39,7 +39,7 @@ const niseko = {
   id: 'niseko',
   name: 'Niseko',
   region: 'Hokkaido, Japan',
-  blurb: 'Snowing all night and still going. Birches buried in it, and Mt Yotei behind the cloud.',
+  blurb: 'Deep powder, birches buried in it, and Mt Yotei across the valley. Ride in the storm, under a clear sky or by floodlight.',
   terrain: {
     pxOrigin: [29185 * 256, 12054 * 256],
     worldCenterPx: [900, 760],

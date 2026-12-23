@@ -160,7 +160,7 @@ function step(dt) {
   if (st !== 'pause') E.U.uTime.value += dt; scen.update(st === 'pause' ? 0 : dt, E.camera.position); E.trees.q.treeFar = wx.storm && wx.open < 0.02 ? Math.min(q.treeFar, 4.4 / wx.fog) : q.treeFar;
   if (st === 'lift') { liftStep(dt); if (G.state !== 'lift') return; focus.set(E.camera.position.x, T.height(E.camera.position.x, E.camera.position.z), E.camera.position.z); E.post.final.u.uSpeed.value = 0; E.trees.subject.set(1e5, 0, 0); T.streamSoft(focus.x, focus.z); scen.props.update(focus.x, focus.z); E.U.uRider.value.w = 0; }
   else {
-    if (st !== 'pause') { simulate(dt); fx.update(dt, T); chase.update(R, view, dt, T, F); T.streamSoft(R.x + R.vx * 2, R.z + R.vz * 2); scen.props.update(R.x, R.z); }
+    if (st !== 'pause') { if ((G.groundT = (G.groundT || 0) - dt) <= 0) { G.groundT = 0.12; T.stream(R.x + R.vx * 0.5, R.z + R.vz * 0.5, 2, 100); } /* the helper normally has the ground ready long before; if it is late, never ride onto nothing */ simulate(dt); fx.update(dt, T); chase.update(R, view, dt, T, F); T.streamSoft(R.x + R.vx * 2, R.z + R.vz * 2); scen.props.update(R.x, R.z); }
     focus.set(R.x, R.ground, R.z); E.post.final.u.uSpeed.value = smooth(13, 34, R.speed) * 0.9; ui.tick((R.shown ?? R.speed) * 3.6, G.timed ? G.timed.time : null); ui.way(R); if ((miniT += dt) > 0.05 && st !== 'pause') { miniT = 0; mini(); } E.trees.subject.copy(view.pose.com); E.U.uRider.value.set(R.x, R.ground, R.z, R.contact ? 1 : 0.6);
   }
   wx.update(st === 'pause' ? 0 : dt); E.setWeather(wx, st === 'lift' ? { x: focus.x, z: focus.z } : R); if (st !== 'pause') flakes.update(dt, wx); if (sound && st !== 'lift') sound.weather(wx); E.render(focus, dt);
@@ -168,5 +168,6 @@ function step(dt) {
 const me = () => ({ x: R.x, z: R.z, yaw: R.speed > 1.2 ? Math.atan2(R.vx, -R.vz) : R.yaw });
 // small map: about 900 m across, you in the middle, uphill at the top like the big one
 function mini() { const w = me(), [u, v] = map.turn(R.x, R.z), W = ui.cv.mini.clientWidth || 200; map.draw(ui.cv.mini, { cx: u, cy: v, s: W / 900 }, { me: w, labels: 'near', on: lap.now, line: lap.line.length > 1 ? [...lap.line.slice(-400), [R.x, R.z]] : null }); }
-Object.assign(G, { step, drop, dropFrom, race: timed, toMenu, choose, rescue: () => rescue(), rideUp, landed, base, openMap, closeMap, pause, near, route, boardable, atBase, set gear(v) { gear = v; }, get gear() { return gear; }, set sky(v) { sky = v; }, input, place, bot: (r, o) => { bot = r ? new Bot(T, r, o) : null; return bot; } });
+Object.defineProperties(G, { gear: { get: () => gear, set: (v) => (gear = v) }, sky: { get: () => sky, set: (v) => (sky = v) } });
+Object.assign(G, { step, drop, dropFrom, race: timed, toMenu, choose, rescue: () => rescue(), rideUp, landed, base, openMap, closeMap, pause, near, route, boardable, atBase, input, place, bot: (r, o) => { bot = r ? new Bot(T, r, o) : null; return bot; } });
 boot();
