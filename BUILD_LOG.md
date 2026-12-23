@@ -50,7 +50,7 @@ All six bases were reached. What went wrong in the rest:
 - **Shin Mori-no Gondola** and **Ace Quad #3** are new. Their lines follow the lifts they replaced.
 - **Wonderland Chair A** is marked abandoned in OpenStreetMap but is on the resort map, so it is in.
 - **Superstition** and **Zangi** did not connect to anything in the data. One unnamed link from the Country Road Chair was added, because the resort map shows them starting there.
-- Which trails are floodlit follows the data. Lamp positions are invented.
+- Which trails are floodlit was read from the yellow night markings on the resort map. Lamp positions are invented.
 - The backcountry gates are missing, because no source gave their positions. Off-limits areas are ordinary ground outside the ropes here. **In real life they are closed and dangerous.**
 
 **Both**
