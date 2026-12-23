@@ -64,7 +64,7 @@ export class Rider {
 
     // --- legs
     const L = (this.y - h) * n[1];
-    let target = lerp(g.stand, g.tuck, this.tuckAmt * (g.id === 'ski' ? 1 : 0.8)) - 0.1 * Math.abs(this.lean) - 0.09 * brake - 0.05 * pw;
+    let target = lerp(g.stand, g.tuck, this.tuckAmt * (g.id === 'ski' ? 1 : 0.8)) - 0.1 * Math.abs(this.lean)  - 0.14 * smooth(4, 16, this.speed) * (1 - this.tuckAmt) - 0.09 * brake - 0.05 * pw;
     if (inp.jump && this.contact) { this.charge = Math.min(1, this.charge + dt * 3.2); target = lerp(target, g.crouch, this.charge); }
     let pop = 0;
     if (!inp.jump && this.charge > 0) {

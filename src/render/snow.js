@@ -69,6 +69,29 @@ vec3 shadeSnow(vec3 wp, vec3 n0, vec4 S, vec4 N, float isCore){
 }
 `;
 
+// Country beyond the simulated mountain: snow-loaded forest on the hills, white fields and
+// windbreaks on the valley floor, bare snow and rock on the high peaks.
+const FAR_FS = /* glsl */ `
+vec3 shadeFar(vec3 vP, vec3 n){
+  float h=vP.y, steep=1.-n.y; vec2 xz=vP.xz; float dist=distance(vP,uCam);
+  float n1=texture(tNoise,xz*.00021).b, n2=texture(tNoise,xz*.0011).b, n3=texture(tNoise,xz*.006).b;
+  float hill=smoothstep(.0008,.0062,steep+.004*(n2-.5)); float line=smoothstep(1420.,1120.,h+260.*(n1-.5)+120.*(n2-.5));
+  float wood=hill*line*(.80+.5*(n3-.5));
+  vec2 f=vec2(dot(xz,vec2(.97,.24)),dot(xz,vec2(-.24,.97))); vec2 id=floor(f/vec2(420.,260.)); vec2 q=fract(f/vec2(420.,260.)); float fk=hash12(id);
+  float hedge=(1.-smoothstep(.0,.045,min(q.x,1.-q.x)))*step(.45,fk)+(1.-smoothstep(0.,.05,min(q.y,1.-q.y)))*step(.72,fk);
+  float flat_=1.-smoothstep(.0008,.005,steep); float copse=smoothstep(.60,.68,n2+.25*(n3-.5))*flat_;
+  wood=sat(max(wood,flat_*line*max(hedge*.75*step(.35,n3),copse*.8)));
+  float rock=smoothstep(.20,.40,steep+.16*(n3-.5))*smoothstep(1050.,1400.,h);
+  vec3 g=vec3(n2-.5,0.,n3-.5)*.12*(1.-flat_); n=normalize(n+g);
+  // canopy grain: snowy crowns against dark gaps, fading to its average with distance
+  float gr=.5,cf=1.-smoothstep(2500.,7000.,dist);
+  if(cf>0.){ vec2 cu=xz/6.5, ci=floor(cu); float best=9.; for(int i=0;i<4;i++){ vec2 cc=ci+vec2(i&1,i>>1)-step(fract(cu),vec2(.5)); vec3 k=hash32(cc); best=min(best,distance(cu,cc+.25+.5*k.xy)/(.55+.5*k.z)); } gr=mix(.5,1.-smoothstep(.35,.95,best),cf); }
+  vec3 crown=mix(vec3(.03,.045,.06),vec3(.47,.50,.55),gr*.94);
+  vec3 alb=mix(vec3(.90,.93,.955)*(1.-.035*fk*flat_),crown,wood*.94); alb=mix(alb,vec3(.20,.20,.22),rock*.65);
+  float ndl=max(dot(n,uSun)*.93+.07,0.); return alb*(uSunCol*ndl*(1.-.42*wood)+mix(uGroundAmb,uSkyAmb,n.y*.5+.5));
+}
+`;
+
 export function clipmapGeometry(n, levels, base) {
   // position.xy = integer grid coords, position.z = level spacing
   const pos = [], idx = []; const h = n / 2, hole = n / 4 - 1;
@@ -94,12 +117,11 @@ export class SnowField {
           float t=smoothstep(.72,.9,r); vec2 odd=mod(abs(g),2.); vec2 w=c+(g-odd*sign(g)*t)*s; float h=terrainH(w);
           if(s<.6){ vec2 d=abs(w-uTrack.xy); if(max(d.x,d.y)<uTrack.z*.47){ vec3 k=textureLod(tTrack0,w/uTrack.z,0.).rgb; h+=(k.g-k.r)*(1.-smoothstep(14.,26.,distance(w,uCentre))); } }
           vP=vec3(w.x,h,w.y); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
-      fragmentShader: COMMON + 'uniform float uPix;' + SHADOW + SNOW_FS + /* glsl */ `
+      fragmentShader: COMMON + 'uniform float uPix;' + SHADOW + SNOW_FS + HEIGHT_VS + FAR_FS + /* glsl */ `
         in vec3 vP; out vec4 o; 
-        uniform sampler2D tMid; uniform vec4 uMid; uniform vec2 uMidN;
         void main(){ vec2 uv=coreUV(vP.xz); vec2 e=min(uv,1.-uv); float ic=step(.002,min(e.x,e.y)); vec4 N,S; vec3 n;
           if(ic>.5){ N=texture(tNorm,uv); S=texture(tSnow,uv); n=vec3(N.x,sqrt(max(1.-dot(N.xy,N.xy),.02)),N.y); }
-          else { n=normalize(cross(dFdy(vP),dFdx(vP))); if(n.y<0.) n=-n; N=vec4(0.,0.,99.,0.); S=vec4(0.,0.,.7,.3); }
+          else { float q=15.; vec2 p=vP.xz; n=normalize(vec3(hMid(p-vec2(q,0))-hMid(p+vec2(q,0)),2.*q,hMid(p-vec2(0,q))-hMid(p+vec2(0,q)))); o=vec4(aerial(shadeFar(vP,n),vP),1.); return; }
           vec3 c=shadeSnow(vP,n,S,N,ic); o=vec4(aerial(c,vP),1.); }` });
     this.mesh = new THREE.Mesh(clipmapGeometry(q.clipN, q.clipLevels, q.clipBase), mat); this.mesh.frustumCulled = false;
     this.radius = (q.clipN / 2) * q.clipBase * 2 ** (q.clipLevels - 1);
@@ -118,21 +140,9 @@ export class SnowField {
     const mat = (near) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...this.uni, uCut: { value: near ? R * 0.93 : 0 } },
       vertexShader: COMMON + /* glsl */ `uniform vec2 uCentre; uniform float uCut,uScale; out vec3 vP, vN; void main(){ vP=position; vN=normal;
         float d=max(abs(vP.x-uCentre.x),abs(vP.z-uCentre.y)); float k=uCut*uScale; if(uCut>0.) vP.y-=60.*(1.-smoothstep(k*.97,k*1.03,d)); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
-      fragmentShader: COMMON + /* glsl */ `in vec3 vP, vN; out vec4 o; uniform float uCut,uScale; uniform vec2 uCentre;
+      fragmentShader: COMMON + FAR_FS + /* glsl */ `in vec3 vP, vN; out vec4 o; uniform float uCut,uScale; uniform vec2 uCentre;
         void main(){ if(uCut>0.&&max(abs(vP.x-uCentre.x),abs(vP.z-uCentre.y))<uCut*uScale*.96) discard;
-          vec3 n=normalize(vN); float h=vP.y, steep=1.-n.y; vec2 xz=vP.xz;
-          float n1=texture(tNoise,xz*.00021).b, n2=texture(tNoise,xz*.0011).b, n3=texture(tNoise,xz*.006).b;
-          // forest below the treeline, white fields on the valley floor, bare snow and rock on the high peaks
-          float hill=smoothstep(.004,.022,steep+.012*(n2-.5)); float line=smoothstep(1420.,1120.,h+260.*(n1-.5)+120.*(n2-.5));
-          float wood=hill*line*(.72+.5*(n3-.5));
-          vec2 f=vec2(dot(xz,vec2(.97,.24)),dot(xz,vec2(-.24,.97))); vec2 id=floor(f/vec2(420.,260.)); vec2 q=fract(f/vec2(420.,260.)); float fk=hash12(id);
-          float hedge=(1.-smoothstep(.0,.045,min(q.x,1.-q.x)))*step(.45,fk)+(1.-smoothstep(0.,.05,min(q.y,1.-q.y)))*step(.72,fk);
-          float flat_=1.-smoothstep(.001,.007,steep); float copse=smoothstep(.60,.68,n2+.25*(n3-.5))*flat_;
-          wood=max(wood,flat_*line*max(hedge*.75*step(.35,n3),copse*.8));
-          float rock=smoothstep(.20,.40,steep+.16*(n3-.5))*smoothstep(1050.,1400.,h);
-          vec3 g=vec3(n2-.5,0.,n3-.5)*.12*(1.-flat_); n=normalize(n+g);
-          vec3 alb=mix(vec3(.90,.93,.955)*(1.-.035*fk*flat_),vec3(.115,.15,.15),wood*.86); alb=mix(alb,vec3(.20,.20,.22),rock*.65);
-          float ndl=max(dot(n,uSun)*.93+.07,0.); vec3 c=alb*(uSunCol*ndl+mix(uGroundAmb,uSkyAmb,n.y*.5+.5));
+          vec3 c=shadeFar(vP,normalize(vN));
           o=vec4(aerial(c,vP),1.); }` });
     g.add(new THREE.Mesh(make('mid', 2, null), mat(true)));
     const pad = 200, far = new THREE.Mesh(make('far', 2, (x, z) => x > mx0 + pad && x < mx1 - pad * 2 && z > mz0 + pad && z < mz1 - pad * 2), mat(false)); g.add(far);

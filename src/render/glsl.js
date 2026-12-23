@@ -48,7 +48,7 @@ float sunVis(vec3 wp, vec3 n, float up){
     vec3 q=wp+n*(.03+d*.0012); vec3 p=(uCasM0*vec4(q,1.)).xyz; float c;
     vec3 a=abs(p-.5);
     if(max(a.x,a.y)<.48&&p.z<1.) c=casc(tCas0,p-vec3(0,0,.0006),uCasP.x,2.6);
-    else { p=(uCasM1*vec4(q,1.)).xyz; c=casc(tCas1,p-vec3(0,0,.0012),uCasP.y,1.7); }
+    else { p=(uCasM1*vec4(q,1.)).xyz; a=abs(p-.5); c=max(a.x,a.y)<.49&&p.z<1.?casc(tCas1,p-vec3(0,0,.0012),uCasP.y,1.7):tree; }
     tree=mix(c,tree,f);
   }
   return terr*tree;
