@@ -68,7 +68,7 @@ export class Terrain {
     this.lifts = this.buildLifts();
     this.buildBase(); onProgress(0.3);
     this.buildRuns(); onProgress(0.8);
-    this.buildSnow(); onProgress(1);
+    this.buildJumps(); this.buildSnow(); onProgress(1);
   }
 
   ringHeight(k, x, z) { const r = this.ring[k]; return bilinear(r.m, x * r.s + r.ox, z * r.s + r.oz); }
@@ -174,6 +174,30 @@ export class Terrain {
     }
     for (let q = 0; q < N; q++) if (this.groom[q] < 250) { // soft berm the groomer pushes to the side
       const e = this.groom[q] / 255; H[q] += 0.28 * e * (1 - e) * 4 * (0.6 + 0.4 * vnoise((q % w) * c / 7, ((q / w) | 0) * c / 7, 4));
+    }
+  }
+
+  // Natural take-offs. Each entry in run.jumps: [distance down the run, metres right of centre, height, ramp length, half width, kind]
+  // 'lip' is a wind lip that breaks away, 'roll' is a soft roller you can pump or fly off.
+  buildJumps() {
+    const { w, h, cell: c, H } = this; this.jumps = {};
+    for (const run of this.mountain.runs) {
+      const r = this.routes[run.id], list = (this.jumps[run.id] = []);
+      for (const [s, d, up, len, half, kind = 'lip'] of run.jumps || []) {
+        const i = clamp(Math.round(s / 2), 2, r.n - 3), tx = r.tx[i], tz = r.tz[i], x = r.x[i] - tz * d, z = r.z[i] + tx * d, back = kind === 'roll' ? len : 4.2, R = Math.ceil((Math.max(len, back) + half + 3) / c);
+        const ci = Math.round((x - this.x0) / c), cj = Math.round((z - this.z0) / c); let top = -1e9;
+        for (let j = Math.max(0, cj - R); j <= Math.min(h - 1, cj + R); j++) for (let k = Math.max(0, ci - R); k <= Math.min(w - 1, ci + R); k++) {
+          const X = this.x0 + k * c - x, Z = this.z0 + j * c - z, a = X * tx + Z * tz, b = Math.abs(-X * tz + Z * tx) * (1 + 0.12 * vnoise(X / 3 + s, Z / 3, 5));
+          let q = kind === 'roll' ? (Math.abs(a) < len ? 0.5 + 0.5 * Math.cos((Math.PI * a) / len) : 0) : a <= 0 ? (a > -len ? ((a + len) / len) ** 1.8 : 0) : a < back ? (1 - a / back) ** 1.6 : 0;
+          q *= 1 - smooth(half - 0.8, half + (kind === 'roll' ? 5 : 1.8), b); if (q > 0) H[j * w + k] += up * q;
+        }
+        // keep the run-in and the landing free of trees, following the bend of the run
+        for (let e = -14; e <= 24; e++) {
+          const m = clamp(i + e, 0, r.n - 1), px = r.x[m] - r.tz[m] * d, pz = r.z[m] + r.tx[m] * d, W = half + 4 + Math.max(0, e) * 0.14, q0 = Math.ceil((W + 3) / c), ii = Math.round((px - this.x0) / c), jj = Math.round((pz - this.z0) / c);
+          for (let j = Math.max(0, jj - q0); j <= Math.min(h - 1, jj + q0); j++) for (let k = Math.max(0, ii - q0); k <= Math.min(w - 1, ii + q0); k++) { const D = Math.hypot(this.x0 + k * c - px, this.z0 + j * c - pz), q = j * w + k; this.clear[q] = Math.max(this.clear[q], 1 - smooth(W, W + 3, D)); }
+        }
+        top = this.gridHeight(x, z); list.push({ s, d, up, len, half, kind, x, z, y: top, tx, tz });
+      }
     }
   }
 

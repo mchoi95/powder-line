@@ -8,6 +8,7 @@
 // Grip = load x tan(edge) x snow hold. Ask for more than that and the edge lets go.
 import { GEAR, ASSIST } from './gear.js';
 import { clamp, lerp, smooth, vnoise } from '../world/noise.js';
+import { describe, judge } from './tricks.js';
 const G = 9.81, D = Math.PI / 180;
 const wrap = (a) => { a = (a + Math.PI) % (2 * Math.PI); return a < 0 ? a + Math.PI : a - Math.PI; };
 
@@ -17,7 +18,9 @@ export class Rider {
     this.n = [0, 1, 0]; this.surf = {}; this.events = [];
     this.reset(0, 0, 0);
   }
-  setGear(g, a) { this.gear = GEAR[g]; this.assist = ASSIST[a]; }
+  setGear(g, a) { this.gear = GEAR[g]; this.assist = ASSIST[a]; this.assistId = a; }
+  // which way the rider's chest points relative to the direction of travel: +1 right, -1 left
+  get facing() { return (this.goofy ? -1 : 1) * (this.switch ? -1 : 1); }
 
   reset(x, z, yaw, speed = 0) {
     const h = this.t.height(x, z), g = this.gear; this.t.normal(x, z, this.n);
@@ -27,6 +30,8 @@ export class Rider {
       sink: 0, sinkV: 0, slip: 0, speed, vf: speed, vl: 0, load: 1, lat: 0, steer: 0, brake: 0, tuckAmt: 0, aft: 0,
       contact: true, airTime: 0, offT: 0, mode: 'ride', modeT: 0, wedge: 0, charge: 0, wobble: 0, brakeSide: 1, tip: 0,
       switch: false, scrub: 0, carve: 0, rough: 0, dist: 0, topSpeed: 0, falls: 0, pushT: 0, imbalance: 0, badT: 0, lastBrake: 0, spin: 0, catchRisk: 0, overload: 0, gripN: 0, popT: 0, brush: 0,
+      popK: 0, popAir: false, flip: 0, flipV: 0, flipDir: 0, flipArm: 0, grab: '', grabAmt: 0, grabT: 0, eta: 0, etaT: 0, rev: null, trickKey: false, grace: 0, landK: 0, pending: null,
+      airSwitch: false, airFacing: 1, lastTurn: 1, hopT: 0, brakeLock: false, trickN: 0,
     });
     { const n = this.n, q = this.vx * n[0] + this.vz * n[2]; this.vx -= q * n[0]; this.vy -= q * n[1]; this.vz -= q * n[2]; } // start along the slope
     this.t.surface(x, z, this.surf); this.sink = this.surf.powder * 0.9; this.events.length = 0;
@@ -38,6 +43,7 @@ export class Rider {
     this.modeT += dt;
     if (this.mode === 'fall') return this.stepFall(dt);
     if (this.mode === 'up') { if (this.modeT > 1.15) { this.mode = 'ride'; this.modeT = 0; } inp = { steer: 0, tuck: 0, brake: 0, jump: false, aft: 0 }; }
+    inp = this.moves(dt, inp);
     const g = this.gear, A = this.assist, S = this.surf, n = this.n;
     const h = this.t.height(this.x, this.z); this.t.normal(this.x, this.z, n); this.t.surface(this.x, this.z, S);
     this.ground = h;
@@ -55,7 +61,7 @@ export class Rider {
     const gl = -G * ry, gf = -G * fy;
 
     // --- input shaping: muscles are quick, not instant
-    const rate = this.contact ? lerp(5.2, 3.6, smooth(8, 26, v)) * (g.id === 'ski' ? 1 : 0.86) : 4;
+    const rate = this.contact ? lerp(5.2, 3.6, smooth(8, 26, v)) * (g.id === 'ski' ? 1 : 0.86) * (this.switch ? 0.9 : 1) : 4;
     this.steer += clamp(inp.steer - this.steer, -rate * dt, rate * dt) * (inp.analog ? 2 : 1);
     this.brake += clamp(inp.brake - this.brake, -4.5 * dt, 2.6 * dt);
     this.tuckAmt += clamp(inp.tuck - this.tuckAmt, -3 * dt, 2.2 * dt);
@@ -65,10 +71,10 @@ export class Rider {
     // --- legs
     const L = (this.y - h) * n[1];
     let target = lerp(g.stand, g.tuck, this.tuckAmt * (g.id === 'ski' ? 1 : 0.8)) - 0.1 * Math.abs(this.lean)  - 0.14 * smooth(4, 16, this.speed) * (1 - this.tuckAmt) - 0.09 * brake - 0.05 * pw;
-    if (inp.jump && this.contact) { this.charge = Math.min(1, this.charge + dt * 3.2); target = lerp(target, g.crouch, this.charge); }
+    if (inp.jump && this.contact) { this.charge = Math.min(1, this.charge + dt * 1.3); target = lerp(target, g.crouch - 0.05, smooth(0, 1, this.charge) * 0.8 + this.charge * 0.2); }
     let pop = 0;
     if (!inp.jump && this.charge > 0) {
-      if (this.contact && this.charge > 0.12) { this.popT = 0.26; this.popK = this.charge; this.emit('pop', this.charge); }
+      if ((this.contact || this.offT < 0.12) && this.charge > 0.03) { this.popT = 0.26; this.popK = 0.24 + 0.76 * this.charge ** 1.2; this.popAir = true; this.hopT = 0.5; this.emit('pop', this.popK); }
       this.charge = 0;
     }
     if (this.popT > 0) { this.popT -= dt; pop = this.popK; target = g.stand + 0.08; }
@@ -80,14 +86,14 @@ export class Rider {
     const K = g.mass * 175, C = g.mass * 17;
     let N = 0;
     if (L < this.legTarget + 0.14) {
-      N = g.mass * G * n[1] + K * (this.legTarget - L + bump * 1.4) - C * vn;
-      const cap = pop ? 1.15 + 2.6 * pop : 2.4;
+      N = g.mass * G * n[1] + K * (this.legTarget - L + bump * 1.4) - C * vn * (pop && vn > 0 ? 0.12 : 1);
+      const cap = pop ? 1.5 + 2.1 * pop : 2.4;
       const ext = g.mass * G * (cap + (vn < 0 ? -vn * 1.7 : 0)); N = clamp(N, 0, Math.min(ext, g.mass * G * 7));
     }
     const was = this.contact;
     if (N <= 0) { this.offT += dt; if (this.offT > 0.05) this.contact = false; } else {
-      if (!was) { this.land(-vn, slip, v, pw); }
       this.contact = true; this.offT = 0;
+      if (!was && this.land(-vn, slip, v, pw)) return this.mode === 'fall' ? undefined : this.step(dt, inp);
     }
     if (!this.contact) this.airTime += dt; else if (was) this.airTime = 0;
     const load = N / (g.mass * G); this.load += (load - this.load) * Math.min(1, dt * 22);
@@ -99,7 +105,7 @@ export class Rider {
     if (!this.contact) this.sink *= 1 - 5 * dt;
 
     // --- what the rider is trying to do
-    const latG = g.latG * A.lat * lerp(1, lerp(1, 0.55, A.iceRead), ice) * lerp(1, 0.72, pw) * G;
+    const latG = g.latG * (this.switch ? (g.id === 'ski' ? 0.62 : 0.93) : 1) * A.lat * lerp(1, lerp(1, 0.55, A.iceRead), ice) * lerp(1, 0.72, pw) * G;
     const vv = Math.max(v, 2.5);
     const kMax = Math.min(1 / (g.pivotR * lerp(1, 1.35, pw)), latG / (vv * vv));
     let kDes = steer * kMax;
@@ -107,7 +113,10 @@ export class Rider {
     kDes += clamp((gl / (vv * vv)) * 0.42 * (1 - Math.abs(steer)) * (1 - brake), -kMax * 0.5, kMax * 0.5);
 
     // brake: wedge for slow skis, otherwise throw it sideways
-    if (brake > 0.02 && this.lastBrake <= 0.02) { this.useWedge = g.id === 'ski' && v < 6.5; this.brakeSide = Math.abs(steer) > 0.15 ? Math.sign(steer) : Math.abs(slip) > 0.12 ? Math.sign(slip) : (gl > 0.25 ? 1 : gl < -0.25 ? -1 : this.brakeSide) * -1 || 1; }
+    if (g.id === 'ski') { // hockey stop to the side you are steering, or the way you last turned
+      if (this.contact && brake < 0.05) { if (Math.abs(this.edge) > 9 * D) this.lastTurn = Math.sign(this.edge); else if (Math.abs(steer) > 0.3) this.lastTurn = Math.sign(steer); }
+      if (brake > 0.02 && this.lastBrake <= 0.02) { this.useWedge = v < 2.2; this.brakeSide = Math.abs(inp.steer) > 0.15 ? Math.sign(inp.steer) : this.lastTurn; }
+    } else if (brake > 0.02 && this.lastBrake <= 0.02) { this.useWedge = false; this.brakeSide = Math.abs(steer) > 0.15 ? Math.sign(steer) : Math.abs(slip) > 0.12 ? Math.sign(slip) : (gl > 0.25 ? 1 : gl < -0.25 ? -1 : this.brakeSide) * -1 || 1; }
     if (!this.useWedge && Math.abs(steer) > 0.12 && Math.sign(steer) !== this.brakeSide && (brake < 0.75 || Math.abs(steer) > 0.7)) this.brakeSide = Math.sign(steer);
     this.lastBrake = brake;
     const wedge = this.useWedge ? brake : 0; this.wedge += (wedge - this.wedge) * Math.min(1, dt * 7);
@@ -124,7 +133,7 @@ export class Rider {
     let slipDes = Math.sign(kDes) * skid;
     const hold = lerp(lerp(g.holdGroom * lerp(0.86, 1, S.groom), g.holdIce, ice), 1.05, pw);
     if (throwB > 0) {
-      const full = lerp(g.brakeAngle, 48 * D, Math.min(1, Math.abs(steer)));
+      const full = lerp(g.brakeAngle, 48 * D, Math.min(1, Math.abs(steer)) * (g.id === 'ski' ? 1 - smooth(0.5, 0.9, brake) : 1));
       slipDes = lerp(slipDes, this.brakeSide * full, throwB);
       const bf = this.brakeSide * g.brakeG * G * lerp(1, 0.8, pw);
       Fdes = lerp(Fdes, bf, throwB * smooth(0.12, 0.6, Math.abs(slip)));
@@ -137,11 +146,13 @@ export class Rider {
     let edgeWant = Math.abs(Fdes) < 0.02 ? 0 : Math.sign(Fdes) * (Math.atan(Math.abs(Fdes) / (Math.max(4, load * G) * Math.min(1.1, holdRead))) + margin * smooth(0.1, 1.2, Math.abs(Fdes)));
     if (this.wedge > 0.1) edgeWant *= 1 - this.wedge * 0.7;
     // light assist waits for the gear to line up before committing to the new edge
+    const rev = this.contact ? this.rev : null;
+    if (rev) edgeWant = Math.abs(vl) > 0.4 ? -Math.sign(vl) * 9 * D : 0; // flat base, uphill edge just kissing the snow
     if (edgeWant * vl > 0) edgeWant *= 1 - A.guard * smooth(0.7, 2.2, Math.abs(vl)) * (1 - pw);
 
     // --- balance
     const leanLimit = 68 * D;
-    const leanDes = this.contact ? clamp(leanWant, -leanLimit, leanLimit) : 0;
+    const leanDes = this.contact ? (rev ? clamp(eqOf(this), -0.2, 0.2) : clamp(leanWant, -leanLimit, leanLimit)) : 0;
     const eq = this.contact ? Math.atan2(this.lat, Math.max(2.5, load * G)) : this.lean;
     const w0 = this.contact ? g.leanFreq * lerp(1, 0.82, pw) : 3.2;
     const uMax = g.leanMax * A.lean * (this.contact ? 1 : 0.4);
@@ -150,7 +161,7 @@ export class Rider {
     this.leanV += (grav + u) * dt; this.lean += this.leanV * dt;
     this.imbalance = this.lean - eq;
     // edge follows ankles and hips, but can only differ from the lean so far
-    const ew = clamp(edgeWant, this.lean - g.angulation, this.lean + g.angulation), ef = g.edgeFreq * lerp(1, 0.7, pw);
+    const ew = clamp(edgeWant, this.lean - g.angulation, this.lean + g.angulation), ef = g.edgeFreq * lerp(1, 0.7, pw) * (rev ? 1.8 : 1);
     this.edgeV += (ef * ef * (ew - this.edge) - 2 * 0.9 * ef * this.edgeV) * dt; this.edge = clamp(this.edge + this.edgeV * dt, -78 * D, 78 * D);
 
     // --- snow forces
@@ -166,7 +177,7 @@ export class Rider {
       this.gripN = Fm;
       // an edge tipped into the direction of slide bites and trips you
       const lead = this.edge * Math.sign(vl), sideways = Math.abs(vl);
-      const risk = sideways * smooth(-7 * D, 5 * D, lead) * (1 - pw) * smooth(0.25, 0.8, load) / (g.catchV * A.catch);
+      const risk = rev || this.grace > 0 ? 0 : sideways * smooth(-7 * D, 5 * D, lead) * (1 - pw) * smooth(0.25, 0.8, load) / (g.catchV * A.catch);
       this.catchRisk = risk;
       if (risk > 0.55) { this.wobble = Math.min(1, this.wobble + dt * 9 * risk); this.leanV += Math.sign(vl) * risk * 9 * dt; if (!this.warned) { this.emit('catch', risk); this.warned = true; } }
       else if (risk < 0.2) this.warned = false;
@@ -193,9 +204,14 @@ export class Rider {
       if (v < 3.2) wDes += steer * 1.5 * (1 - smooth(1.2, 3.2, v)) * Math.sign(vf + 0.4);
       // a flat board hunts for an edge at speed
       if (g.wander) wDes += g.wander * vnoise(this.dist / 9, 4, 6) * (1 - smooth(2 * D, 9 * D, Math.abs(this.edge))) * smooth(9, 20, v) * (1 - pw);
-      const wMax = lerp(3.6, 2.7, pw) * (g.id === 'ski' ? 1 : 0.88);
-      this.yawRate += (clamp(wDes, -wMax, wMax) - this.yawRate) * Math.min(1, dt / (g.yawTau * lerp(1, g.powderYaw, pw)));
-      this.spin = 0;
+      let wMax = lerp(3.6, 2.7, pw) * (g.id === 'ski' ? 1 : 0.88);
+      if (g.id === 'ski' && throwB > 0) {
+        wMax += 1.6 * throwB; // a hockey stop is a quick, committed swing
+        if (v < 2.4 && brake > 0.25) { const fl = Math.atan2(n[0], -n[2]), e = wrap(this.yaw - fl); if (Math.hypot(n[0], n[2]) > 0.05) wDes = lerp(3 * wrap((e >= 0 ? 1 : -1) * 88 * D - e), wDes, smooth(1, 2.4, v)); } // finish across the hill
+      }
+      if (rev) { wDes = rev.dir * 7.4 * lerp(1, 0.8, pw); wMax = 8; }
+      this.yawRate += (clamp(wDes, -wMax, wMax) - this.yawRate) * Math.min(1, dt / (g.yawTau * lerp(1, g.powderYaw, pw) * (rev ? 0.8 : 1)));
+      if (rev) this.revert(dt, slip, v);
       // push off or skate from slow speeds
       if (inp.tuck > 0.5 && vf < 4.2 && brake < 0.1 && this.mode === 'ride') { const p = g.push * (1 - smooth(2.6, 4.2, vf)) + (pw > 0.3 ? 0.9 : 0.35) * (1 - smooth(2, 4, vf)); ax += fx * p; ay += fy * p; az += fz * p; this.pushT = Math.min(1, this.pushT + dt * 4); }
       else this.pushT = Math.max(0, this.pushT - dt * 2.5);
@@ -203,8 +219,7 @@ export class Rider {
       this.tip += ((smooth(0.45, 1, tipIn) * smooth(6, 13, v) * pw * smooth(0.05, 0.12, this.sink)) - this.tip) * dt * (1.1 / A.catch);
       if (this.tip > 0.72) return this.fall('buried the tips', 0);
     } else {
-      this.lat *= 1 - 6 * dt; this.scrub = 0; this.carve = 0; this.catchRisk = 0;
-      const w = steer * (this.airTime > 0.12 ? 3.4 : 1.5); this.yawRate += (w - this.yawRate) * Math.min(1, dt * 2.4); this.spin += this.yawRate * dt;
+      this.lat *= 1 - 6 * dt; this.scrub = 0; this.carve = 0; this.catchRisk = 0; this.fly(dt, inp, steer, slip, v);
       this.leanV *= 1 - 3 * dt;
     }
     // air
@@ -220,6 +235,7 @@ export class Rider {
     Object.assign(this, { vx, vy, vz, vf, vl, slip, speed: v });
     this.leg = clamp((this.y - h2) * n[1], 0.4, 1.3); this.dist += v * dt; if (v > this.topSpeed) this.topSpeed = v;
     this.wobble *= 1 - 2.2 * dt;
+    if (this.contact) this.settle(dt, slip, v);
 
     // lost it?
     const bad = this.contact && v > 3 && Math.abs(this.imbalance) > 46 * D; this.badT = bad ? this.badT + dt : Math.max(0, this.badT - dt * 2);
@@ -227,12 +243,105 @@ export class Rider {
     this.trees(dt);
   }
 
+  // ---------------------------------------------------------------- moves
+  // One extra button does the job that fits the moment: swing the board round on snow, grab it in the air.
+  moves(dt, inp) {
+    const g = this.gear, key = !!inp.trick, fresh = key && !this.trickKey; this.trickKey = key; this.grace = Math.max(0, this.grace - dt); this.hopT = Math.max(0, this.hopT - dt); this.landK *= Math.exp(-dt * 4.5);
+    if (this.contact && !this.rev && fresh && this.mode === 'ride' && this.charge === 0 && (g.id === 'board' || this.switch)) this.startRevert(inp.steer);
+    // riding skis backwards: braking first brings you round to face down the hill
+    if (this.contact && !this.rev && g.id === 'ski' && this.switch && inp.brake > 0.5 && this.grace <= 0) this.startRevert(inp.steer);
+    if (this.rev) return { ...inp, steer: 0, brake: 0, tuck: 0, jump: false };
+    if (this.brakeLock) { if (inp.brake < 0.2) this.brakeLock = false; else if (this.contact) return { ...inp, brake: 0 }; }
+    return inp;
+  }
+  startRevert(steer) {
+    const dir = Math.abs(steer) > 0.2 ? Math.sign(steer) : Math.abs(this.slip) > 0.15 ? Math.sign(this.slip) : Math.abs(this.edge) > 0.1 ? Math.sign(this.edge) : -this.facing;
+    this.rev = { dir, t: 0, flipped: false }; this.emit('swing', 1);
+  }
+  revert(dt, slip, v) {
+    const r = this.rev; r.t += dt;
+    if (!r.flipped && (v > 0.8 ? Math.abs(slip) > 98 * D : r.t > 0.3)) { r.flipped = true; this.swap(); }
+    const s = r.flipped ? wrap(slip + (r.t0 === undefined ? 0 : 0)) : 9;
+    if ((r.flipped && Math.abs(s) < 0.3 && r.t > 0.2) || r.t > 1.1 || (v <= 0.8 && r.t > 0.5)) { this.rev = null; this.yawRate *= 0.35; this.grace = 0.45; }
+  }
+  // the trailing end becomes the leading end; everything measured from the heading changes sign
+  swap() {
+    this.switch = !this.switch; this.yaw = wrap(this.yaw + Math.PI);
+    for (const k of ['lean', 'leanV', 'edge', 'edgeV', 'lat', 'vl', 'vf']) this[k] = -this[k];
+    this.slip = wrap(this.slip + Math.PI); this.brakeSide = -this.brakeSide; this.emit('switch', this.switch ? 1 : 0);
+  }
+
+  // ---------------------------------------------------------------- air
+  // seconds until the ground comes up, on the present path
+  timeLeft() {
+    const cd = 0.5 * 1.12 * this.gear.cda / this.gear.mass; let { x, y, z, vx, vy, vz } = this;
+    for (let t = 0; t < 4; t += 0.06) {
+      const q = 1 - cd * Math.hypot(vx, vy, vz) * 0.06; vx *= q; vz *= q; vy = vy * q - G * 0.06; x += vx * 0.06; y += vy * 0.06; z += vz * 0.06;
+      if (y - this.t.height(x, z) < this.gear.stand * 0.96) return t + 0.03;
+    }
+    return 4;
+  }
+  fly(dt, inp, steer, slip, v) {
+    const air = this.airTime, A = this.assist;
+    if (air === 0) { this.spin = 0; this.flip = 0; this.flipV = 0; this.flipDir = 0; this.flipArm = 0; this.grabT = 0; this.grabAmt = 0; this.grab = ''; this.airSwitch = this.switch; this.airFacing = this.facing; this.etaT = 0; this.airTop = this.y; }
+    const real = this.popAir || air > 0.3; // small bumps while carving leave the turn alone
+    if (!real) { const w = steer * (air > 0.12 ? 3.4 : 1.5); this.yawRate += (w - this.yawRate) * Math.min(1, dt * 2.4); this.spin += this.yawRate * dt; return; }
+    if ((this.etaT -= dt) <= 0) { this.eta = this.timeLeft(); this.etaT = 0.05; } else this.eta -= dt;
+    const left = Math.max(0.02, this.eta), helped = A.guard > 0;
+
+    // spin: wound up at take-off, then steered with shoulders and hips
+    const hold = Math.abs(inp.steer) > 0.25; let want = steer * 7.6 * (1 + 0.1 * this.grabAmt), gain = this.popAir ? 5.5 : 3.2;
+    if (helped && (Math.abs(this.spin) > 0.35 || !hold) && v > 1.5) { // spot the landing: finish on the nearest straight line
+      const near = Math.round((slip + this.yawRate * Math.min(left, 0.22)) / Math.PI) * Math.PI, rem = near - slip, w = clamp(rem / clamp(left * 0.55, 0.07, 0.3), -7.4, 7.4);
+      const k = hold ? 0.75 * smooth(0.3, 0.1, left) : 1; want = lerp(want, w, k); if (k > 0.5) gain = 11;
+    }
+    this.yawRate += (want - this.yawRate) * Math.min(1, dt * gain); this.spin += this.yawRate * dt;
+
+    // grab
+    if (inp.trick && air > 0.08) {
+      if (!this.grab || (this.grabAmt < 0.35 && this.grabT === 0)) this.grab = 'base';
+      const lf = this.airFacing, opening = this.gear.id === 'board' && this.spin * lf < -0.5; if (this.grabT < 0.05) this.grab = inp.tuck > 0.5 && !this.flipDir ? 'nose' : inp.brake > 0.5 && !this.flipDir ? 'tail' : opening || (this.gear.id === 'ski' && Math.abs(this.spin) > 0.5) ? 'front' : 'base';
+      this.grabAmt = Math.min(1, this.grabAmt + dt * 4.2);
+    } else this.grabAmt = Math.max(0, this.grabAmt - dt * 5);
+    if (this.grabAmt > 0.7) this.grabT += dt;
+
+    // flips need a fresh press in the air and enough of it
+    if (inp.tuck < 0.3 && inp.brake < 0.3) this.flipArm = 1;
+    const press = inp.trick || !this.flipArm ? 0 : inp.tuck > 0.5 ? 1 : inp.brake > 0.5 ? -1 : 0;
+    if (press && !this.flipDir) { if (left > 0.86 || !helped) { this.flipDir = press; this.emit('flip', press); } else { this.flipArm = 0; this.emit('nofloat', left); } }
+    if (this.flipDir) {
+      const d = this.flipDir, done = Math.abs(this.flip) / (2 * Math.PI), again = press === d && left > 0.75 + 0.9 * (Math.ceil(done + 0.1) - done);
+      const turns = Math.max(1, helped && !again ? Math.ceil(done - 0.12) : Math.ceil(done + 0.02)), rem = turns * 2 * Math.PI - Math.abs(this.flip);
+      let w = helped ? clamp(rem / Math.max(0.06, left - 0.08), 0, 8.6) : press === d ? 7 : 2.2; if (again) w = 8.6;
+      this.flipV += (d * w - this.flipV) * Math.min(1, dt * 8); this.flip += this.flipV * dt; if (inp.brake > 0.2) this.brakeLock = true;
+    } else { this.flip *= 1 - 3 * dt; }
+    this.airTop = Math.max(this.airTop, this.y);
+  }
+
+  // returns true when the step has to start again (the board now points the other way, or the rider crashed)
   land(impact, slip, v, pw) {
-    const air = this.airTime;
-    if (air < 0.12) return;
-    this.emit('land', clamp(impact / 6)); this.lastAir = air;
-    if (this.gear.id === 'board' && Math.abs(slip) > 115 * D) { this.yaw = wrap(this.yaw + Math.PI); this.switch = !this.switch; }
-    if (impact > lerp(9.5, 13, pw)) this.fall('landed hard', 0);
+    const air = this.airTime, real = this.popAir || air > 0.3; this.popAir = false;
+    if (air < 0.12) return false;
+    this.emit('land', clamp(impact / 6)); this.lastAir = air; this.landK = clamp(impact / 7);
+    if (!real) { if (this.gear.id === 'board' && Math.abs(slip) > 115 * D) { this.swap(); return true; } if (impact > lerp(9.5, 13, pw)) { this.fall('landed hard', 0); return true; } return false; }
+    const back = Math.abs(slip) > Math.PI / 2, yawErr = v > 2 ? (back ? wrap(slip + Math.PI) : slip) : 0, flipErr = wrap(this.flip), grabbing = this.grabAmt > 0.55 && this.grabT > 0.1;
+    const j = judge(this.assistId, yawErr, flipErr, impact, grabbing, pw), hard = impact > lerp(11.8, 15, pw);
+    const turned = { gear: this.gear.id, spin: this.spin, flip: this.flip - flipErr, grab: this.grab, grabT: this.grabT, airT: air, fromSwitch: this.airSwitch, facing: this.airFacing };
+    this.flip = flipErr; this.flipDir = 0; this.flipV = 0;
+    if (hard || (j.q === 'crash' && (v > 3.5 || Math.abs(flipErr) > 1))) { this.pending = null; this.fall(hard ? 'landed hard' : j.why, Math.sign(yawErr) || 0); return true; }
+    const q = j.q === 'crash' ? 'sketchy' : j.q; this.grace = q === 'clean' ? 0.35 : 0.55; this.leanV *= 0.4;
+    if (q === 'clean') { this.yaw = wrap(this.yaw - yawErr * 0.7 * this.assist.guard); this.yawRate *= 0.25; }
+    else { this.wobble = 1; this.leanV += (Math.sign(yawErr) || 1) * 1.5; this.yawRate = -yawErr * 1.5; for (const k of ['vx', 'vy', 'vz']) this[k] *= 0.86; }
+    const t = describe(turned, q); this.pending = t && air > 0.3 ? { ...t, air, t: 0, height: Math.max(0, this.airTop - this.y) } : null; this.landQ = q;
+    if (back) this.swap();
+    return true;
+  }
+  // a trick counts once you have ridden away from it
+  settle(dt, slip, v) {
+    if (this.airTime === 0 && this.offT === 0) { this.flip *= Math.exp(-dt * 9); this.grabAmt = Math.max(0, this.grabAmt - dt * 6); if (this.hopT <= 0) this.popAir = false; }
+    if (this.pending && (this.pending.t += dt) > 0.3) { this.trickN++; this.events.push({ type: 'trick', power: 1, trick: this.pending }); this.pending = null; }
+    // a board has no wrong end: if it is already sliding tail first, that end now leads
+    if (this.gear.id === 'board' && !this.rev && this.brake < 0.05 && this.grace <= 0 && v > 1.6 && Math.abs(slip) > 118 * D) { this.swap(); this.grace = 0.4; }
   }
 
   trees(dt) {
@@ -248,6 +357,7 @@ export class Rider {
   }
 
   fall(why, side) {
+    this.rev = null; this.pending = null; this.popAir = false; this.flipV = 0; this.grabAmt = 0;
     this.mode = 'fall'; this.modeT = 0; this.falls++; this.fallWhy = why; this.fallSide = side || (Math.random() < 0.5 ? -1 : 1);
     this.fallSpeed = Math.hypot(this.vx, this.vz); this.contact = true; this.scrub = 0; this.carve = 0; this.tip = 0; this.badT = 0; this.wobble = 0;
     this.emit('fall', clamp(this.fallSpeed / 18));
@@ -269,14 +379,15 @@ export class Rider {
   }
   // back onto the run at a given distance, facing down it
   rescue(route, s) {
-    const i = clamp(Math.round(s / 2), 1, route.n - 2), keep = { dist: this.dist, topSpeed: this.topSpeed, falls: this.falls, switch: this.switch };
+    const i = clamp(Math.round(s / 2), 1, route.n - 2), keep = { dist: this.dist, topSpeed: this.topSpeed, falls: this.falls, switch: this.gear.id === 'board' && this.switch, trickN: this.trickN };
     this.reset(route.x[i], route.z[i], Math.atan2(route.tx[i], -route.tz[i]), 1.5); Object.assign(this, keep); this.emit('up');
   }
   getUp() {
-    const keep = { dist: this.dist, topSpeed: this.topSpeed, falls: this.falls, brakeSide: this.brakeSide, switch: this.switch };
+    const keep = { dist: this.dist, topSpeed: this.topSpeed, falls: this.falls, brakeSide: this.brakeSide, switch: this.gear.id === 'board' && this.switch, trickN: this.trickN };
     this.t.normal(this.x, this.z, this.n); const fall = Math.atan2(this.n[0], -this.n[2]);
     // face across the slope, on whichever side is closer, ready to go
     this.reset(this.x, this.z, wrap(fall + (wrap(this.yaw - fall) > 0 ? 1 : -1) * 0.9)); Object.assign(this, keep, { mode: 'up', modeT: 0 }); this.emit('up');
   }
 }
+const eqOf = (R) => R.lean - R.imbalance;
 export { wrap };
