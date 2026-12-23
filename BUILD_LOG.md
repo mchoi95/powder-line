@@ -1,6 +1,93 @@
 # Build log
 
-Physics numbers, trick scores, slope stats and run names throughout the game are **PLACEHOLDER – VERIFY**. They were tuned to look and behave plausibly, not measured on snow.
+Physics numbers and trick scores throughout the game are **PLACEHOLDER – VERIFY**. They were tuned to look and behave plausibly, not measured on snow. Trail and lift names are real since version 3; what is still unconfirmed is listed below.
+
+## Version 3: the real mountains, free ride
+
+The invented runs of versions 1 and 2 are gone, and so are their built jumps. Each resort is now one connected mountain. Carving, tricks and braking did not change: the files that hold them are identical to version 2, and the recorded version 1 rides still replay exactly.
+
+| | What | How it was checked |
+|---|---|---|
+| T1 | Trails, lifts, names, difficulty and boundary from OpenSkiData | Every trail and lift compared with the resort's own map, listed and approved before building |
+| T2 | Snow surface for the whole mountain, built in sections around the rider; forest, lifts, junction signs, boundary ropes | Relief maps, screenshots at junctions, tests that sections join without a step |
+| T3 | Free ride: any lift top, lift rides, base summary, timed single trails, new map | Played through in the real game at laptop and phone sizes |
+| T4 | Furano | Test rides below, map compared side by side with the resort's |
+| T5 | Niseko United, all four areas, storm, clear and night | The same |
+| T6 | Speed, documents, publishing | Drawing cost compared with version 2, real key presses on the built site |
+
+Version 2 is saved on the branch `saved/v2.0-tricks-niseko`.
+
+### Test rides, version 3
+
+A test rider steers itself down the real game physics, outside the browser, once on skis and once on a snowboard.
+
+| Mountain | Gear | Lift tops | Ways through junctions | Different routes to a base | Timed runs |
+|---|---|---|---|---|---|
+| Furano | Ski | 9 of 9 | 193 of 195 | 44 of 44 | 27 of 29 |
+| Furano | Snowboard | 9 of 9 | 191 of 195 | 44 of 44 | 26 of 29 |
+| Niseko | Ski | 28 of 28 | 583 of 592 | 76 of 76 | 68 of 76 |
+| Niseko | Snowboard | 28 of 28 | 585 of 592 | 76 of 76 | 72 of 76 |
+
+All six bases were reached. What went wrong in the rest:
+
+- **Junctions.** The test rider ran past a base at speed, overshot a tight bend, or slid off the narrow traverse near the top of Large and Dynamic in Niseko. A person can brake and take those turns. One way in Niseko is a nearly flat link.
+- **Timed runs.** Most were slow starts on gentle trails (F2, F7, K1, Green, Crystal Garden, Namara), or the test rider falling or drifting off the trail (Ukairo, Junior, Unforgettable, Cruiser). Ritz Ski Run is a flat practice slope, so the game no longer offers a timed run there.
+- **Flat stretches.** Some real links are flat, and a snowboard stops on them, as in life. The game then offers to walk you to the next downhill. Some routes above needed that.
+- **Changed plans.** If the test rider missed a turn, it picked a new way down, sometimes to another base. A few falls into trees happened on the way.
+- **Not on a long route.** Hinode Ski Run and Ritz Ski Run are short practice slopes. They were only ridden in the junction tests and timed runs.
+
+### Not confirmed in version 3: PLACEHOLDER – VERIFY
+
+**Furano** (checked against the 2023-24 map, the newest one that could be read)
+
+- Codes confirmed by a second source: A1, B1, B2, C1, D1, D2, F1, F2, F4, F5, F6, F7, G1, G2, G3. Matched to the map by position only: **A2, A3, A4, C2, D3, E1, E2, F3, H1, K1, K2, K3, K4**.
+- F2 and G3 have an ungroomed strip along one side on the resort map. The game grooms them fully.
+- The start of F2 was moved onto the road seen in the aerial photo.
+
+**Niseko** (checked against the 2026-27 map)
+
+- **Stomping Ground** is probably the trail OpenStreetMap calls "Hanazono Park".
+- **Shin Mori-no Gondola** and **Ace Quad #3** are new. Their lines follow the lifts they replaced.
+- **Wonderland Chair A** is marked abandoned in OpenStreetMap but is on the resort map, so it is in.
+- **Superstition** and **Zangi** did not connect to anything in the data. One unnamed link from the Country Road Chair was added, because the resort map shows them starting there.
+- Which trails are floodlit follows the data. Lamp positions are invented.
+- The backcountry gates are missing, because no source gave their positions. Off-limits areas are ordinary ground outside the ropes here. **In real life they are closed and dangerous.**
+
+**Both**
+
+- Trail widths: measured on aerial photos, not surveyed.
+- Unnamed links are ridden and drawn, but have no name on the map or signs.
+- Lodges, lift station shapes, tree positions, snow depth, sun position.
+
+**Left out:** Moiwa (a separate resort), closed lifts, Ace Pair #1, one unnamed line that looks out of bounds. Strawberry Fields and Blueberry Fields are not on the resort map, so they are forest without a sign.
+
+### Drawing cost, version 3
+
+Measured in a software renderer on a machine with no graphics card, so only the comparison with version 2 means anything.
+
+| | Triangles | Time per picture |
+|---|---|---|
+| Version 2, High, Furano | 2.5 million | 1.8 s |
+| Version 3, High | 1.2 to 1.8 million | 1.3 to 2.6 s |
+| Version 3, Light | 0.8 to 1.2 million | 0.6 to 1.5 s |
+
+High is about the same as before in most places and up to half as slow again in the worst ones. Physics and game logic take under a millisecond per frame.
+
+### Easy and hard, version 3
+
+**Easy**
+
+- **The data.** OpenSkiData had nearly every named trail and lift on both mountains, with sensible lines.
+- **Old physics on new ground.** The rider needed no change at all to go from six runs to 105 trails.
+
+**Hard**
+
+- **Lines are not places.** The data gives the middle of a trail and no width. Aerial photos gave the width and the gaps in the forest.
+- **Joining it up.** Lines that meet on a map can miss by metres, cross without meeting, or run backwards. Some trails had to be turned round to match the resort map.
+- **A mountain too big to hold.** The snow surface is built in small sections around you and dropped behind you. On a slow device you could outrun it and fall through, so the ground just ahead is now always built first.
+- **Real flats.** An invented run always goes down. Real ones do not, and snowboards got stuck. Changing the ground or the physics would have been dishonest, so you walk, as you would there.
+- **Buttons under thumbs.** On a phone, the lift button sat under the steering area and could not be tapped.
+- **The view.** The far country took five million triangles. It is now drawn in tiles with less than a tenth of that, and looks the same.
 
 ## Milestones
 
@@ -104,11 +191,12 @@ Without tricks, the same rider finishes all twelve with 0 falls (physics only, r
 ## Not verified
 
 - **Frame rate on real hardware.** Building was done on a machine with no graphics card. The game lowers its resolution if frames run slow, but nobody has timed it on a laptop or phone yet.
+- **Version 3 on real devices.** The mountain now loads while you ride. How smooth that is on a real laptop, phone or slow connection has not been timed.
 - **How it sounds to a person.** Loudness and frequency balance were measured. Nobody has listened.
 - **How the controls feel in the hand.** The rides above were driven by code and scripted key presses. That includes every trick, and riding switch.
 - **Real phones.** Phone layouts were checked in a desktop browser at phone sizes.
 - **Cost of the open sky.** In a software renderer, the moment the cloud opens costs about a fifth more than Furano on the phone setting and a third more on High. Storm and night cost about the same as Furano.
-- **Real-world accuracy.** Run lines, stats, tree cover, lifts and sun position are approximations.
+- **Real-world accuracy.** Trails and lifts follow open map data. Widths, tree cover, buildings, snow and sun position are approximations. Nobody has compared the game with the real slopes on site.
 
 ## Ideas for next
 

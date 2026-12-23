@@ -1,30 +1,37 @@
 # Powder Line
 
-A 3D skiing and snowboarding game that runs in the browser. Two mountains, both shaped from Japan's real elevation survey: Furano on a crisp bluebird morning, and Niseko in a storm that has not stopped all night.
+A 3D skiing and snowboarding game that runs in the browser. Two real mountains in Hokkaido, Japan: Furano and Niseko United. The trails, lifts and names are the real ones, laid over Japan's own elevation survey. Pick a lift top, take any fork, cut through the trees, and finish at whichever base you reach.
 
 **Play:** https://mchoi95.github.io/powder-line/
 
-![The cloud opens on Mt Yotei](docs/niseko.jpg)
+![Carving K1 in Furano, with the Tokachi range across the valley](docs/furano.jpg)
 
 | | |
 |---|---|
-| ![Night run in heavy snow](docs/night.jpg) | ![Carving a groomer in Furano](docs/groomer.jpg) |
-| ![Birch powder in the storm](docs/birch.jpg) | ![The mountain map](docs/map.jpg) |
+| ![Mt Yotei from the top of Niseko](docs/yotei.jpg) | ![Birch powder in the storm](docs/birch.jpg) |
+| ![Floodlit trail with a junction sign](docs/night.jpg) | ![A groomed trail in Furano](docs/groomer.jpg) |
+| ![The Niseko trail map](docs/map.jpg) | ![Riding the chairlift](docs/lift.jpg) |
 
-## The runs
+## The mountains
 
-| Mountain | Run | Kind | Length | Drop | Snow |
-|---|---|---|---|---|---|
-| Furano | Morning Ribbon | Mellow groomer | 2.5 km | 553 m | Fresh corduroy |
-| Furano | Falcon Wall | Steep groomer | 2.0 km | 502 m | Firm, with ice |
-| Furano | Silent Birches | Powder tree run | 3.0 km | 730 m | Deep and untouched |
-| Niseko | Open Window | Flowing groomer facing Mt Yotei | 2.7 km | 644 m | New snow on corduroy |
-| Niseko | Paper Birches | Deep birch run with natural jumps | 1.6 km | 601 m | Knee deep powder |
-| Niseko | Lantern Line | Floodlit night run | 1.6 km | 462 m | Floodlit, in heavy snow |
+| | Furano | Niseko United |
+|---|---|---|
+| Trails | 29 | 76, across Annupuri, Niseko Village, Grand Hirafu and Hanazono |
+| Lifts | 9 | 27 (Wonderland Chair rides in two parts) |
+| Bases | Furano side, Kitanomine side | One for each of the four areas |
+| Weather | Clear morning | Storm with openings, clear, or night on the floodlit trails |
 
-In Niseko the cloud opens on Mt Yotei at a different moment every ride. Sometimes it stays a while, sometimes you get a few seconds.
+Furano's signs use the resort's own trail codes (A1, B1, K4). In a Niseko storm the cloud opens on Mt Yotei at a different moment every ride.
 
-**PLACEHOLDER – VERIFY:** run names, slope stats, sun position, trick scores and every physics number. The names are invented. The lines were traced by hand over the elevation data and are not real, marked runs.
+- **Free ride.** Start from the top of any lift. Trails cross, split and merge where the map data says they do, and signs at the junctions show their names.
+- **Ride back up.** Stop at the bottom of a lift and board it. The ride takes a few seconds and you can skip it.
+- **At a base** you see the trails you linked, distance, vertical, top speed and tricks.
+- **Timed runs.** Tap a trail on the map to race that one trail. Each keeps a best time and a separate best trick score.
+- **Edge of the ski area.** Ropes and signs mark it. If you ride on, you get a warning. Go far past them and ski patrol brings you back to the nearest trail.
+
+There are no built jumps. All air comes from the shape of the real ground.
+
+**The game is not a guide to the real resorts.** Some details are still marked `PLACEHOLDER – VERIFY`: the full list is in [BUILD_LOG.md](BUILD_LOG.md).
 
 ## Controls
 
@@ -40,15 +47,16 @@ In Niseko the cloud opens on Mt Yotei at a different moment every ride. Sometime
 | Grab | X or F, in the air | Grab |
 | Front flip, back flip | ↑, ↓, in the air | Front flip, Back flip |
 | Lean back, lean forward | Q, E | |
-| Camera, back to the run, sound, pause | C, R, M, Esc | Pause button |
-
-The phone keeps four buttons. Their labels change when you leave the ground.
+| Full-screen map | M | Tap the small map |
+| Ride the lift you are standing at | L | Tap "Ride up" |
+| Back to the nearest trail, or walk on from a flat stretch | R | Pause menu, or tap "Walk" |
+| Camera, sound, pause | C, N, Esc | Pause button |
 
 **Switch.** Choose regular or goofy before you ride. The label by the speed, the colour of the leading tip (orange is the nose, teal is the tail) and your rider's body all show which way you are going. Skis go backwards only after a 180 in the air.
 
-**Tricks.** Speed, a longer crouch and the shape of the ground all send you further. A hop gives you a 180 at most. Flips need a real kicker: wind lips and rollers are built into every run. Clean landings keep your speed, sketchy ones wobble and score less, bad ones crash. Each run keeps a best time and a separate best trick score.
+**Tricks.** Speed, a longer crouch and the shape of the ground all send you further. A hop gives you a 180 at most. Clean landings keep your speed, sketchy ones wobble and score less, bad ones crash.
 
-**The map** in the corner shows where you really are and which way you are heading. The thick coloured part is what you have covered. If you leave the run, it closes in and shows how far off you are.
+**The map** shows every trail and lift, coloured by difficulty the way that resort colours them, with your position and direction. The name of the trail you are on is at the top left.
 
 Riding assist is on "Light" by default. Turn it off in Settings for the full physics.
 
@@ -57,33 +65,32 @@ Riding assist is on "Light" by default. Turn it off in Settings for the full phy
 ```sh
 npm install
 npm run dev      # http://localhost:5173
-npm test         # physics, tricks, map and weather tests
+npm test         # carving, tricks, trail network, terrain and weather tests
 npm run build    # static site in dist/
 npm run single   # everything in one file: release/powder-line.html
 ```
 
-The game needs WebGL 2, and a connection to `cyberjapandata.gsi.go.jp` when it starts. If that server is down, the mountain cannot load and the game says so.
+The game needs WebGL 2, and a connection to `cyberjapandata.gsi.go.jp` while you play. The mountain loads in sections around you. If that server is down, the mountain cannot load and the game says so.
+
+`?m=niseko` opens a mountain directly. `?q=light` or `?q=high` sets the graphics.
 
 ## Adding a mountain
 
-All mountains live in `src/data/mountains.js`. An entry with only a name shows as "Coming soon". To make one playable, copy the `furano` entry and change:
+An entry in `src/data/mountains.js` with only a name shows as "Coming soon". To make one playable:
 
-1. **`terrain`**: the zoom-15 tile block to simulate (`core`), and the wider rings for the view (`mid`, `far`). `layers` records which tiles have 5 m survey data. Outside Japan, add a loader next to `src/world/tiles.js` that returns the same height arrays, and check that source's licence.
-2. **`sun`**: azimuth and elevation in degrees.
-3. **`runs`**: a `route` in zoom-15 pixels relative to `pxOrigin`, plus `color`, `halfWidth`, `groom`, `ice` and `flatten`. Everything else follows from these: grooming, tree clearing, marker poles, finish gate, run map and stats.
-4. **`jumps`** on a run: `[metres down, metres right of centre, height, ramp length, half width, 'lip' or 'roll']`. Put them where the ground falls away afterwards.
-5. **`lifts`, `base`, `lodge`, `treeLine`, `view`**: lift lines, the village, where the forest thins, and the camera on the menu.
-6. Optional: **`weather`** on a run (`storm`, `open: 'long' | 'glimpse'`, `night`), and `snowDepth`, `fresh`, `birch`, `load` and `peak` on the mountain. `night` places the floodlights by itself.
-
-Download its tiles for testing with `node tools/fetch-tiles.mjs`. Then ride it with `node tools/ride.mjs all all 0 <mountain>` and `node tools/hits.mjs <mountain>`, which report times, falls, jumps and tricks. Link straight to a mountain with `?m=<id>`.
+1. **Trails and lifts.** Take the resort's features from [OpenSkiData](https://openskidata.org). Compare every trail and lift with the resort's current published map, and write what you find into `tools/trails/tables.py`. Then run `tools/trails/build.py`, which writes `src/data/trails/<id>.json`. Keep the credit line and the ODbL notice in that file.
+2. **Open ground.** `tools/trails/clearings.py` reads aerial photos to find trail widths and gaps in the forest. The result goes in `public/assets/<id>-open.bin`.
+3. **The entry.** Copy `furano` and change the terrain tile blocks, sun, map direction, difficulty colours, first lift, base names and snow. Outside Japan, add a loader next to `src/world/tiles.js`, and check that source's licence.
+4. **Test it.** Fill the tile cache with `node tools/fetch-tiles.mjs`, then run `node tools/explore.mjs`. It rides every lift top, every way through every junction, dozens of different long routes to every base, and every timed run.
 
 ## How it fits together
 
-- `src/world`: elevation loading, run shaping, kickers, forest placement, weather
-- `src/sim`: rider physics, tricks and scoring, equipment numbers, and the test rider
-- `src/render`: snow, trees, tracks, spray, snowfall, floodlights, rider, camera, final grade
+- `src/data/trails`: the trail and lift data (ODbL)
+- `src/world`: elevation loading, the trail network, snow surface built in sections, forest, signs, weather
+- `src/sim`: rider physics, tricks, equipment numbers, lap record, test rider
+- `src/render`: snow, far country, trees, lifts, tracks, spray, snowfall, floodlights, rider, camera
 - `src/audio`: live sound synthesis
-- `src/ui`, `src/main.js`: menus, run map, touch controls, game loop
-- `tools`: automated rides, screenshots, sound measurement
+- `src/ui`, `src/main.js`: menus, trail map, touch controls, game loop
+- `tools`: data preparation, automated rides, screenshots, cost and sound measurement
 
-See [BUILD_LOG.md](BUILD_LOG.md) for how it was built, and [CREDITS.md](CREDITS.md) for sources and licences. Code is MIT.
+See [BUILD_LOG.md](BUILD_LOG.md) for how it was built, and [CREDITS.md](CREDITS.md) for sources and licences. The code is MIT. The files in `src/data/trails` are under the Open Database License.
