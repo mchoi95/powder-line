@@ -37,7 +37,7 @@ export class Fx {
     for (const [i, k] of c.entries()) {
       const wt = c.length > 1 ? (k.inside ? 0.28 : 0.72) : 1;
       // skidding throws a fan sideways, a clean carve only a fine rooster tail behind the foot
-      const skid = clamp(R.scrub * 0.016, 0, 3.2), carve = R.carve * Math.abs(R.lat) * sp * 0.0042, loose = lerp(1, 0.2, S.ice);
+      const skid = clamp(R.scrub * 0.016, 0, 3.2) * (c.length > 1 ? 1 + 0.9 * R.brake * (1 - R.wedge) : 1),  carve = R.carve * Math.abs(R.lat) * sp * 0.0042, loose = lerp(1, 0.2, S.ice);
       let m = this.rate('m' + i, (skid * 1500 + carve * 620) * wt * hard * loose + pw * clamp(sp - 1.5, 0, 14) * (0.7 + 1.9 * Math.abs(R.lat) / 8 + 1.4 * Math.abs(Math.sin(R.slip))) * 58 * wt, dt);
       while (m--) {
         const t = pw > 0.5 ? lerp(-0.2, 0.75, rnd()) : Math.abs(R.slip) > 0.12 ? lerp(-0.85, 0.75, rnd()) : lerp(-0.85, 0.05, rnd() ** 1.6), e = pw > 0.4 && rnd() < 0.36 ? -out : out, h = Math.abs(R.vl), j = rnd();
@@ -57,6 +57,11 @@ export class Fx {
         if (ok && Math.hypot(q[0] - x, q[1] - z) < 3) { const hw = lerp(Math.max(k.len * sl * 0.9, lerp(w * 0.95, 0.03, cut)), w + 0.085 + k.len * sl * 0.7, pw), dep = lerp((0.012 + 0.026 * cut * (1 - sl)) * (k.inside ? 0.6 : 1) * lerp(1, 0.35, S.ice), Math.max(0.05, R.sink * 0.92), pw), pile = lerp((0.012 + 0.05 * sl + 0.012 * cut) * loose_(S), 0.05, pw), o = out; T_.add(q[0], q[1], x, z, hw, dep, o < 0 ? pile : pile * 0.25, o > 0 ? pile : pile * 0.25, lerp(0.25 + 0.75 * smooth(0.05, 0.4, sl), 0.55, pw), lerp(0.25, 1, pw)); }
         this.prev[i] = [x, z]; }); this.prev.length = c.length;
     }
+  }
+  // a ring of snow kicked out along the ground, low enough to keep the rider in view
+  land(R, pow) {
+    const pw = smooth(0.08, 0.3, R.surf.powder || 0), n = (24 + 60 * pow) * (1 + 1.1 * pw) * (this.N / 5200), sp = R.speed || 1, fx = R.vx / sp, fz = R.vz / sp;
+    for (let i = 0; i < n; i++) { const q = Math.random() < 0.5 ? -1 : 1, out = (1.2 + 3.4 * Math.random()) * (0.4 + pow) * q, keep = 0.55 + 0.35 * Math.random(), a = (Math.random() - 0.4) * 1.1; this.puff(R.x + fx * a - fz * q * 0.18, R.ground + 0.05, R.z + fz * a + fx * q * 0.18, R.vx * keep - fz * out, R.vy * keep + 0.3 + Math.random() * (0.8 + 1.2 * pw) * (0.5 + pow), R.vz * keep + fx * out, 0.07 + Math.random() * (0.1 + 0.1 * pw), 0.45 + Math.random() * (0.35 + 0.5 * pw), pw > 0.5 ? 1 : 0); if (i % 2) this.bit(R.x, R.ground + 0.05, R.z, R.vx * 0.8 - fz * out * 1.3, 0.8 + Math.random() * 2.2 * pow, R.vz * 0.8 + fx * out * 1.3, 0.004 + Math.random() * 0.01, 0.8); }
   }
   burst(x, y, z, vx, vz, n, pow = 1) { for (let i = 0; i < n * (this.N / 5200); i++) { const a = Math.random() * 6.28, q = Math.random() * 2.6 * pow; this.puff(x + Math.cos(a) * 0.3, y, z + Math.sin(a) * 0.3, vx * (0.05 + 0.4 * Math.random()) + Math.cos(a) * q, 0.4 + Math.random() * 2 * pow, vz * (0.05 + 0.4 * Math.random()) + Math.sin(a) * q, 0.12 + Math.random() * 0.25, 0.7 + Math.random() * 0.9, 1); if (i % 2) this.bit(x, y, z, vx * 0.6 + Math.cos(a) * q * 1.6, 1 + Math.random() * 3 * pow, vz * 0.6 + Math.sin(a) * q * 1.6, 0.005 + Math.random() * 0.012, 0.9); } }
   update(dt, T) {

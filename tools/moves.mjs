@@ -1,0 +1,7 @@
+// Photographs moves frame by frame. node tools/moves.mjs out.jpg '{"gear":..,"run":..,"s":..,"v":..,"d":..,"start":..,"src":"({...})","step":0.15,"n":6,"cam":[az,dist,up]|"chase","o":{}}' [w h] [mountain]
+import { open } from './browser.mjs'; import { execFileSync } from 'node:child_process'; import fs from 'node:fs';
+const [, , out, spec, W = 420, H = 380, m = 'furano'] = process.argv, a = JSON.parse(spec), { b, p, errs } = await open(`http://localhost:5173/dev.html?q=light&m=${m}`, { w: +W, h: +H }), fs_ = [];
+try { await p.waitForFunction(() => window.scene && window.CH && window.ready, null, { timeout: 90000 }); console.log(JSON.stringify(await p.evaluate((a) => scene(a.gear, a.run, a.s, a.v, a.d || 0, a.start, a.src, a.o), a)));
+  for (let i = 0; i < a.n; i++) { if (i) console.log(JSON.stringify(await p.evaluate((d) => go(d), a.step))); await p.evaluate((c) => (c === 'chase' ? chaseShot() : cam(...c)), a.cam || [90, 4, 0.6]); const f = out.replace('.jpg', `-${i}.png`); await p.screenshot({ path: f }); fs_.push(f); } } catch (e) { console.log('ERR', e.message.slice(0, 600)); }
+console.log([...new Set(errs)].slice(0, 4).join('\n')); await b.close();
+if (fs_.length) { execFileSync('python3', ['-c', `import sys\nfrom PIL import Image\nims=[Image.open(p).convert('RGB') for p in sys.argv[2:]]\nw,h=ims[0].size;c=min(4,len(ims));r=-(-len(ims)//c)\no=Image.new('RGB',(w*c,h*r))\nfor i,m in enumerate(ims):o.paste(m,(w*(i%c),h*(i//c)))\no.save(sys.argv[1],quality=90)`, out, ...fs_]); fs_.forEach((f) => fs.unlinkSync(f)); }

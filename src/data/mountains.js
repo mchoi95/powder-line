@@ -30,7 +30,7 @@ const furano = {
   sun: { azimuth: 139, elevation: 16.5 },
   runs: [
     {
-      id: 'mellow', name: 'Morning Ribbon', // PLACEHOLDER – VERIFY
+      id: 'mellow', color: '#43c08a', name: 'Morning Ribbon', // PLACEHOLDER – VERIFY
       kind: 'Mellow groomer', grade: 'Easy', snow: 'Fresh corduroy',
       text: 'Wide, rolling and freshly combed. Set an edge and let it run.',
       halfWidth: 21, groom: 1, ice: 0.12, flatten: 0.8,
@@ -39,7 +39,7 @@ const furano = {
       route: [[705.0,1170.0],[719.5,1160.0],[736.6,1157.3],[753.8,1161.5],[771.0,1165.2],[788.3,1168.9],[805.3,1173.7],[822.0,1179.6],[838.5,1185.8],[855.1,1191.8],[872.0,1197.0],[888.5,1203.3],[903.3,1212.9],[917.3,1223.6],[934.2,1226.4],[951.3,1228.6],[966.2,1238.1],[980.5,1248.5],[994.9,1258.8],[1010.3,1267.4],[1026.8,1273.7],[1042.3,1282.0],[1059.5,1284.5],[1076.3,1279.1],[1093.2,1274.1],[1110.8,1272.6],[1128.4,1273.4],[1146.0,1274.7],[1163.7,1274.9],[1181.3,1273.9],[1198.8,1271.5],[1214.8,1264.5],[1228.0,1252.9],[1242.6,1243.0],[1259.4,1237.5],[1276.8,1235.0],[1294.2,1237.2],[1310.2,1244.9],[1325.0,1254.5],[1338.3,1265.9],[1349.4,1279.6],[1362.0,1292.0]],
     },
     {
-      id: 'steep', name: 'Falcon Wall', // PLACEHOLDER – VERIFY
+      id: 'steep', color: '#ff5f4d', name: 'Falcon Wall', // PLACEHOLDER – VERIFY
       kind: 'Steep groomer', grade: 'Advanced', snow: 'Firm, with ice',
       text: 'A short roll-in, then the floor drops away. Scraped ice waits in the pitch.',
       halfWidth: 18, groom: 1, ice: 1, flatten: 0.75,
@@ -47,7 +47,7 @@ const furano = {
       route: [[880.0,1078.0],[875.7,1095.1],[879.6,1112.3],[889.0,1127.2],[904.8,1135.0],[922.0,1139.3],[939.4,1142.2],[957.0,1144.4],[974.3,1148.5],[991.4,1153.2],[1008.5,1157.7],[1026.0,1161.0],[1043.5,1163.8],[1060.6,1168.2],[1075.9,1177.1],[1089.9,1187.9],[1105.0,1197.3],[1120.4,1206.0],[1136.9,1212.5],[1154.3,1215.8],[1171.8,1218.7],[1188.8,1223.5],[1201.7,1235.3],[1211.7,1249.8],[1228.3,1254.9],[1244.7,1248.9],[1259.4,1239.1],[1276.4,1234.5],[1293.8,1237.3],[1309.7,1245.2],[1324.8,1254.4],[1338.2,1265.8],[1349.4,1279.5],[1362.0,1292.0]],
     },
     {
-      id: 'powder', name: 'Silent Birches', // PLACEHOLDER – VERIFY
+      id: 'powder', color: '#b79bff', name: 'Silent Birches', // PLACEHOLDER – VERIFY
       kind: 'Powder tree run', grade: 'Expert', snow: 'Deep and untouched',
       text: 'Open bowl, then birch and fir all the way to the valley floor.',
       halfWidth: 15, groom: 0, ice: 0, flatten: 0, groomFrom: 2560,
