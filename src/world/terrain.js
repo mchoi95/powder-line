@@ -154,7 +154,7 @@ export class Terrain {
           sumW[q] += wt; sumH[q] += wt * hg; r.any = 1;
           this._wmax ??= new Float32Array(N); if (wt > this._wmax[q]) this._wmax[q] = wt;
         }
-        if (a < Math.abs(this.lat[q])) { this.lat[q] = d; this.along[q] = s; this.gdx[q] = -r.tz[i]; this.gdz[q] = r.tx[i]; }
+        if (a < Math.abs(this.lat[q])) { this.lat[q] = d; this.along[q] = s - r.length; this.gdx[q] = -r.tz[i]; this.gdz[q] = r.tx[i]; }
         if (g * 255 > this.groom[q]) this.groom[q] = g * 255;
         clear[q] = Math.max(clear[q], run.groom || groomed > 0.5 ? 1 - smooth(W + 2, W + 9, dist) : 0.72 * (1 - smooth(run.halfWidth * 0.7, run.halfWidth * 2.1, dist)));
         if (g > 0.05 && run.ice) { // scraped, wind-polished patches where it is steep and exposed

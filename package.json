@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "single": "vite build && node tools/single-file.mjs",
     "test": "node --test \"test/*.test.mjs\""
   },
   "keywords": [],

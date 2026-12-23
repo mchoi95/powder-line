@@ -15,7 +15,7 @@ async function boot() {
   try {
     const elev = await loadElevation(m.terrain, (p) => ui.progress(p * 0.6)).catch((e) => { throw Object.assign(e, { net: 1 }); }); ui.progress(0.65, 'Laying down last night’s snow'); await tick();
     T = new Terrain(m, elev); ui.progress(0.76, 'Growing two hundred thousand trees'); await tick(); F = new Forest(T, q.density); ui.progress(0.84); await tick();
-    E = new Engine(canvas, q); E.build(T, F); ui.progress(0.93, 'Waxing up'); await tick(); view = await RiderView.load(E.U, `${import.meta.env.BASE_URL}assets/rider.bin`); E.scene.add(view.group); E.shadowScene.add(view.shadow); fx = new Fx(E); chase = new Chase(E.camera); scen = new Scenery(E, T, F); best = new BestLine(E, T);
+    E = new Engine(canvas, q); E.build(T, F); ui.progress(0.93, 'Waxing up'); await tick(); view = await RiderView.load(E.U, window.RIDER_URL || `${import.meta.env.BASE_URL}assets/rider.bin`); E.scene.add(view.group); E.shadowScene.add(view.shadow); fx = new Fx(E); chase = new Chase(E.camera); scen = new Scenery(E, T, F); best = new BestLine(E, T);
     R = new Rider(T, F, gear, assist); Object.assign(G, { E, T, F, R, view, fx, chase, scen }); ui.setup(m, MOUNTAINS, stats()); onsize(); toMenu(); await tick(); frame(performance.now()); ui.loaded(); G.ready = true;
   } catch (e) { console.error(e); ui.fail(e.net ? 'The elevation survey server did not answer. The mountain is built live from it, so please check your connection and try again.' : /WebGL|context/i.test(e.message) ? 'This browser could not start 3D graphics (WebGL 2). Try a current version of Chrome, Edge, Safari or Firefox.' : 'Something went wrong while building the mountain.'); }
 }

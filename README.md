@@ -4,13 +4,19 @@ A 3D skiing and snowboarding game that runs in the browser. First lift, bluebird
 
 **Play:** https://mchoi95.github.io/powder-line/
 
+![Carving a groomer](docs/groomer.jpg)
+
+| | |
+|---|---|
+| ![Snowboarding deep powder](docs/powder.jpg) | ![The mountain map](docs/map.jpg) |
+
 ## The runs
 
 | Run | Kind | Length | Drop | Snow |
 |---|---|---|---|---|
-| Morning Ribbon | Mellow groomer | 2.5 km | 551 m | Fresh corduroy |
-| Falcon Wall | Steep groomer | 2.0 km | 500 m | Firm, with ice |
-| Silent Birches | Powder tree run | 3.0 km | 734 m | Deep and untouched |
+| Morning Ribbon | Mellow groomer | 2.5 km | 553 m | Fresh corduroy |
+| Falcon Wall | Steep groomer | 2.0 km | 502 m | Firm, with ice |
+| Silent Birches | Powder tree run | 3.0 km | 730 m | Deep and untouched |
 
 **PLACEHOLDER – VERIFY:** run names, slope stats, sun position and every physics number. The names are invented. The lines were traced by hand over the elevation data and are not real, marked runs.
 
@@ -36,6 +42,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm test         # physics tests, no network needed
 npm run build    # static site in dist/
+npm run single   # everything in one file: release/powder-line.html
 ```
 
 The game needs WebGL 2, and a connection to `cyberjapandata.gsi.go.jp` when it starts. If that server is down, the mountain cannot load and the game says so.

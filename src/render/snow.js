@@ -4,7 +4,7 @@ import { COMMON, SHADOW, HEIGHT_VS } from './glsl.js';
 
 const SNOW_FS = /* glsl */ `
 uniform sampler2D tTrack0, tTrack1; uniform vec4 uTrack; // centre xz, size0, size1
-uniform float uGlint;
+uniform float uGlint; uniform vec4 uBase; // centre of the base area and the direction it is groomed in
 vec3 trackAt(vec2 xz, out vec2 g){ // depth, pile, churn and its gradient
   vec2 d=abs(xz-uTrack.xy); float m=max(d.x,d.y); g=vec2(0.);
   if(m<uTrack.z*.47){ vec2 uv=xz/uTrack.z; float e=1./2048., s=uTrack.z*e; vec3 c=texture(tTrack0,uv).rgb;
@@ -36,8 +36,9 @@ vec3 shadeSnow(vec3 wp, vec3 n0, vec4 S, vec4 N, float isCore){
   float cord=0.;
   if(groom>.02&&isCore>.5){
     vec2 uv=coreUV(xz), e=1./uCoreN; float d=N.z; vec2 gd=vec2(texture(tNorm,uv+vec2(e.x,0)).z-texture(tNorm,uv-vec2(e.x,0)).z,texture(tNorm,uv+vec2(0,e.y)).z-texture(tNorm,uv-vec2(0,e.y)).z);
-    gd/=max(length(gd),1e-4);
-    float keep=groom*(1.-ice)*(1.-dug)*(.55+.45*smoothstep(-.12,.1,a.z+b.z*.5));
+    float slope1=length(gd)/(2.*uCore.w); gd/=max(length(gd),1e-4);
+    float bd=distance(xz,uBase.xy), merge=smoothstep(4.,12.,abs(bd-118.)); if(bd<118.){ gd=vec2(-uBase.w,uBase.z); d=dot(xz-uBase.xy,gd); slope1=1.; }
+    float keep=merge*(bd<118.?1.:smoothstep(33.,25.,abs(d)))*smoothstep(.72,.9,slope1)*smoothstep(1.3,1.12,slope1)*groom*(1.-ice)*(1.-dug)*(.55+.45*smoothstep(-.12,.1,a.z+b.z*.5));
     float ph=d*6.2832/.072, fw=.072/max(px*2.2,1e-4);
     cord=keep*smoothstep(1.8,4.6,fw); g+=gd*sin(ph+c.z*1.6)*.40*cord; ao-=.10*cord*(.5+.5*cos(ph));
     // machine passes: a low seam every 5.4 m, and each pass brushed slightly differently
@@ -109,7 +110,7 @@ export function clipmapGeometry(n, levels, base) {
 
 export class SnowField {
   constructor(U, tex, T, q) {
-    this.uni = { ...U, uCentre: { value: new THREE.Vector2() }, uGrid: { value: new THREE.Vector2(q.clipN / 2, 1) }, uScale: { value: 1 } };
+    this.uni = { ...U, uCentre: { value: new THREE.Vector2() }, uGrid: { value: new THREE.Vector2(q.clipN / 2, 1) }, uScale: { value: 1 }, uBase: { value: (() => { const R = T.routes[T.mountain.runs[0].id], n = R.n - 1, k = n - 25; return new THREE.Vector4(R.x[n], R.z[n], R.tx[k], R.tz[k]); })() } };
     const mat = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: this.uni,
       vertexShader: COMMON + HEIGHT_VS + /* glsl */ `
         uniform vec2 uCentre, uGrid; uniform float uScale; uniform sampler2D tTrack0; uniform vec4 uTrack; out vec3 vP;

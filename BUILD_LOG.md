@@ -45,6 +45,7 @@ Fixed 120 Hz physics, light assist, test rider with conservative speed limits. A
 - **Camera in the forest.** Trees kept hiding the rider. The camera now closes in when it is tight, and boughs between you and the camera open up.
 - **Falls.** The first crash slid at 60 km/h inside a white cloud. Friction went up and spray went down.
 - **Ice you can see.** It looked like plain snow until it was made darker, bluer and glossier.
+- **Strange swirls at the finish.** Ice streaks were measured from the top of each run, so they tangled where runs merge. Measuring from the base fixed it.
 - **A phone-only blank map.** One browser dropped the 3D view behind the solid menu panel. A barely translucent panel fixed it.
 
 ## Not verified
