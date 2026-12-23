@@ -67,11 +67,13 @@ export class Network {
 
   inside(x, z) { let c = false; for (const R of this.boundary) for (let i = 0, j = R.length - 1; i < R.length; j = i++) if (R[i][1] > z !== R[j][1] > z && x < ((R[j][0] - R[i][0]) * (z - R[i][1])) / (R[j][1] - R[i][1]) + R[i][0]) c = !c; return c; }
 
-  // where to stand after getting off a lift, and which way to face
+  // where to stand after getting off a lift, and which way to face: the easiest trail that starts there
   startAt(lift) {
-    let best = null; for (const p of this.near(lift.b[0], lift.b[1], 170)) { const q = project(p, ...lift.b), D = Math.hypot(p.x[q.i] - lift.b[0], p.z[q.i] - lift.b[1]), room = p.n - 1 - q.i; const s = D + (room < 30 ? 90 - room * 3 : 0) + (p.trail ? 0 : 8); if (!best || s < best.s) best = { s, p, i: q.i, D }; }
-    return best;
+    let best = null; for (const p of this.near(lift.b[0], lift.b[1], 170)) { const q = project(p, ...lift.b), D = Math.hypot(p.x[q.i] - lift.b[0], p.z[q.i] - lift.b[1]), room = p.n - 1 - q.i; const s = D + (room < 30 ? 90 - room * 3 : 0) + (p.trail ? 0 : 8) + (p.level === 'hard' ? 40 : p.groom ? 0 : 25); if (!best || s < best.s) best = { s, p, i: q.i, D }; }
+    // a little way down the trail, clear of the station
+    if (best) { const { p } = best, D = (i) => Math.hypot(p.x[i] - lift.b[0], p.z[i] - lift.b[1]), clear = lift.kind === 'chair' ? 15 : 24; let i = best.i; while (i < p.n - 12 && D(i) < clear) i++; best.i = i; } return best;
   }
+  startLine({ p, i }) { const o = []; for (let k = Math.max(0, i - 8); k < Math.min(p.n, i + 30); k += 2) o.push([p.x[k], p.z[k]]); return o; }
   // nodes you can begin a ride from at the top of a lift / finish at by its bottom station
   edgesNear(x, z, r) { return this.edges.map((e) => { let b = null; for (let i = e.i0; i <= e.i1; i += 2) { const D = Math.hypot(e.p.x[i] - x, e.p.z[i] - z); if (!b || D < b.D) b = { e, i, D }; } return b; }).filter((b) => b.D < r).sort((a, b) => a.D - b.D); }
 

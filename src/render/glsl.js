@@ -14,7 +14,8 @@ float hash12(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); re
 vec3 hash32(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)); q+=dot(q,q.yxz+33.33); return fract((q.xxy+q.yzz)*q.zyx); }
 vec2 coreUV(vec2 xz){ return ((xz-uCore.xy)*uCore.z+.5)/uCoreN; }
 // is the detailed section under this point on the GPU?
-float ready(vec2 xz){ ivec2 s=ivec2(floor((xz-uCore.xy)*uCore.z/128.)); if(s.x<0||s.y<0||s.x>=uSec.x||s.y>=uSec.y) return 0.; vec4 o=texelFetch(tOwn,s%uSec.z,0)*255.; return abs(o.x-float(s.x))+abs(o.y-float(s.y))<.5&&o.z>.5?1.:0.; }
+float ready(vec2 xz){ vec2 c=(xz-uCore.xy)*uCore.z; if(min(c.x,c.y)<2.||c.x>float(uSec.x)*128.-3.||c.y>float(uSec.y)*128.-3.) return 0.; ivec2 s=ivec2(floor(c/128.)); // the outer rim would read the far side of the wrapping textures
+  vec4 o=texelFetch(tOwn,s%uSec.z,0)*255.; return abs(o.x-float(s.x))+abs(o.y-float(s.y))<.5&&o.z>.5?1.:0.; }
 vec2 overUV(vec2 xz){ return ((xz-uOver.xy)*uOver.z+.5)/uOverN; }
 
 vec3 clearSky(vec3 d){

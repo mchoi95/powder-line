@@ -58,7 +58,9 @@ vec3 shadeSnow(vec3 wp, vec3 n0, vec4 S, vec4 N, float isCore){ vec3 SC,SD; key(
   if(uWx.x>0.){ // flat light: the sky is a touch brighter towards the hidden sun, and the rider shades the snow underneath
     if(uWx.z<.5) amb*=1.+uWx.x*.62*dot(n.xz,normalize(uSun.xz)); else amb+=SC*.05*open; vec3 rd=wp-uRider.xyz; amb*=1.-.55*uRider.w*exp(-dot(rd.xz,rd.xz)*2.1)*exp(-abs(rd.y)*1.6); }
   amb*=1.-.55*sat(tr.r*2.2); amb+=vec3(.02,.05,.10)*sat(tr.r*3.);
-  vec3 alb=mix(vec3(.905,.93,.955),mix(vec3(.27,.41,.55),vec3(.55,.67,.78),smoothstep(.42,.62,texture(tNoise,vec2(N.z*.11,N.w*.16)+a.xy*.05).b)),ice*.9); alb=mix(alb,vec3(.93,.95,.965),sat(tr.b));
+  // polished ice is streaked along the trail; where trails meet there is no single direction, so the streaks give way to plain patches
+  float iceN=.5; if(ice>.01){ iceN=texture(tNoise,xz*.055+a.xy*.05).b; if(isCore>.5){ vec2 uv=coreUV(xz), e=1./uCoreN; vec2 gx=texture(tNorm,uv+vec2(e.x,0)).zw-texture(tNorm,uv-vec2(e.x,0)).zw, gy=texture(tNorm,uv+vec2(0,e.y)).zw-texture(tNorm,uv-vec2(0,e.y)).zw; vec2 k=vec2(length(vec2(gx.x,gy.x)),length(vec2(gx.y,gy.y))*8.)/(2.*uCore.w); k=smoothstep(.6,.85,k)*smoothstep(1.4,1.15,k); iceN=mix(iceN,texture(tNoise,vec2(N.z*.11,N.w*.16)+a.xy*.05).b,k.x*k.y); } }
+  vec3 alb=mix(vec3(.905,.93,.955),mix(vec3(.27,.41,.55),vec3(.55,.67,.78),smoothstep(.42,.62,iceN)),ice*.9); alb=mix(alb,vec3(.93,.95,.965),sat(tr.b));
   vec3 col=alb*(SC*dif*vis*ao+amb);
   // sun reflecting off lit snow lifts nearby shade
   col+=alb*SC*.035*(1.-vis)*open;

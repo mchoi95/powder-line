@@ -32,7 +32,7 @@ export class Terrain {
     this.ring = {}; for (const k of ['mid', 'far']) { const r = t[k], s = 2 ** (t.core.z - r.z); this.ring[k] = { m: elev[k], s: 1 / (this.mpp * s), ox: (t.pxOrigin[0] + this.cx) / s - r.x0 * 256 - 0.5, oz: (t.pxOrigin[1] + this.cz) / s - r.y0 * 256 - 0.5 }; }
     this.net = new Network(o.trails, this.fromLonLat); this.lifts = this.net.lifts; this.buildPads(); this.net.pieces.forEach((p) => this.shape(p)); this.buildOverview(o.open);
     const Q = this.N * this.N; this.H = new Float32Array(Q); this.groom = new Uint8Array(Q); this.ice = new Uint8Array(Q); this.pow = new Uint8Array(Q); this.forest = new Uint8Array(Q);
-    this.owner = new Int32Array(this.ns * this.ns).fill(-1); this.byBox = this.pieceIndex(); this.onLoad = []; this.onDrop = [];
+    this.owner = new Int32Array(this.ns * this.ns).fill(-1); this.byBox = this.pieceIndex(); this.onLoad = []; this.onDrop = []; this.win = [];
   }
 
   ringHeight(k, x, z) { const r = this.ring[k]; return bilinear(r.m, x * r.s + r.ox, z * r.s + r.oz); }
@@ -85,13 +85,20 @@ export class Terrain {
   secOf(x, z) { return [Math.floor((x - this.x0) / this.sec), Math.floor((z - this.z0) / this.sec)]; }
   // sections wanted around a point, nearest first
   wanted(x, z, reach = 1e9) {
-    const n = this.ns, ci = clamp(Math.round((x - this.x0) / this.sec) - n / 2, 0, Math.max(0, this.sw - n)), cj = clamp(Math.round((z - this.z0) / this.sec) - n / 2, 0, Math.max(0, this.sh - n)), o = [];
+    const n = this.ns, at = (v, max, k) => { const w = clamp(v - n / 2, 0, Math.max(0, max - n)), old = this.win[k]; return (this.win[k] = old !== undefined && Math.abs(w - old) < 0.8 ? old : Math.round(w)); }; // the window moves only once you are well past the middle, so it never flips back and forth
+    const ci = at((x - this.x0) / this.sec, this.sw, 0), cj = at((z - this.z0) / this.sec, this.sh, 1), o = [];
     for (let j = cj; j < Math.min(this.sh, cj + n); j++) for (let i = ci; i < Math.min(this.sw, ci + n); i++) { if (this.loaded(i, j)) continue; const d = Math.hypot(this.x0 + (i + 0.5) * this.sec - x, this.z0 + (j + 0.5) * this.sec - z); if (d < reach + this.sec * 0.71) o.push([d, i, j]); } return o.sort((a, b) => a[0] - b[0]);
   }
   // build up to `max` missing sections; returns how many are still missing
   stream(x, z, max = 1, reach) { const o = this.wanted(x, z, reach), n = Math.min(max, o.length); for (let k = 0; k < n; k++) this.load(o[k][1], o[k][2]); return o.length - n; }
-  load(si, sj) {
-    const k = this.slot(si, sj), b = this.build(si, sj), { N } = this; if (this.owner[k] >= 0) for (const f of this.onDrop) f(this.owner[k], k); this.owner[k] = sj * this.sw + si;
+  // the same without holding up the picture: a background worker does the building, one finished section is taken in per frame
+  streamSoft(x, z) {
+    const W = this.worker; if (!W || W.failed) return this.stream(x, z, 1); if (W.ready) for (const [, i, j] of this.wanted(x, z)) { if (W.busy.size > 2) break; const id = j * this.sw + i; if (!W.busy.has(id)) { W.busy.add(id); W.post([i, j]); } }
+    const b = W.done.shift(); if (b) { W.busy.delete(b.sj * this.sw + b.si); const [ci, cj] = this.win; if (b.si >= ci && b.sj >= cj && b.si < ci + this.ns && b.sj < cj + this.ns && !this.loaded(b.si, b.sj)) this.take(b); } return W.busy.size;
+  }
+  load(si, sj) { this.take(this.build(si, sj)); }
+  take(b) {
+    const { si, sj } = b, k = this.slot(si, sj), { N } = this; if (this.owner[k] >= 0) for (const f of this.onDrop) f(this.owner[k], k); this.owner[k] = sj * this.sw + si;
     const oi = (si % this.ns) * S, oj = (sj % this.ns) * S; for (let j = 0; j < S; j++) { const a = (j + P) * PS + P, q = (oj + j) * N + oi; this.H.set(b.H.subarray(a, a + S), q); for (const f of ['groom', 'ice', 'pow', 'forest']) this[f].set(b[f].subarray(a, a + S), q); }
     b.slot = k; for (const f of this.onLoad) f(b);
   }
