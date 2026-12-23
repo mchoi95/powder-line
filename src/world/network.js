@@ -83,10 +83,20 @@ export class Network {
     const n = X.length, x = Float32Array.from(X), z = Float32Array.from(Z), tx = new Float32Array(n), tz = new Float32Array(n); for (let i = 0; i < n; i++) { const a = Math.max(0, i - 4), b = Math.min(n - 1, i + 4), dx = x[b] - x[a], dz = z[b] - z[a], l = Math.hypot(dx, dz) || 1; tx[i] = dx / l; tz[i] = dz / l; }
     return { n, step: 2, length: (n - 1) * 2, x, z, tx, tz, wl: Float32Array.from(L), wr: Float32Array.from(R), halfWidth: Float32Array.from(L, (v, i) => Math.min(v, R[i])), src };
   }
+  // From a flat or uphill stretch: the next place along the line where it runs downhill again, for walking on.
+  onward(p, i, max = 420) {
+    const at = (p, i, m) => { while (i + m >= p.n) { m -= p.n - 1 - i; const e = this.edges.filter((q) => q.p === p && q.i1 >= p.n - 5)[0], o = e?.to.out.filter((q) => q.p !== p).sort((a, b) => a.p.profile[Math.min(a.p.n - 1, a.i0 + 20)] - b.p.profile[Math.min(b.p.n - 1, b.i0 + 20)])[0]; if (!o) return null; p = o.p; i = o.i0; } return { p, i: i + m }; };
+    const h = (q) => q.p.profile[q.i]; for (let d = 0; d * 2 <= max; d += 2) { const a = at(p, i, d); if (!a) return null; const b = at(a.p, a.i, 16); if (!b) return null; if (h(a) - h(b) > 1.9) return { ...a, D: d * 2 }; } return null;
+  }
   // the longest way down a single trail, for a timed run
   trailRoute(trail) {
     const own = new Set(trail.pieces), memo = new Map(), E = this.edges.filter((e) => own.has(e.p)), best = (e, seen) => { if (memo.has(e)) return memo.get(e); let b = [e.length, [e]]; for (const o of e.to.out) if (own.has(o.p) && !seen.has(o)) { const [l, c] = best(o, new Set([...seen, o])); if (l + e.length > b[0]) b = [l + e.length, [e, ...c]]; } memo.set(e, b); return b; };
-    let top = [0, []]; for (const e of E) { const b = best(e, new Set([e])); if (b[0] > top[0]) top = b; } return this.join(top[1].map((e) => [e.p, e.i0, e.i1]));
+    let top = [0, []]; for (const e of E) { const b = best(e, new Set([e])); if (b[0] > top[0]) top = b; } const L = top[1].map((e) => [e.p, e.i0, e.i1]);
+    if (L[0]?.[0].profile) { // the clock starts where it runs downhill, not on the flat by the lift
+      const h = L.flatMap(([p, a, b]) => Array.from(p.profile.subarray(a, b))), flat = h[0] - h[Math.min(h.length - 1, 80)] < 8, [m, drop] = flat ? [30, 4] : [16, 1.9]; let k = 0; while (k + m < h.length && h[k] - h[k + m] < drop) k++;
+      if (k > 3 && k < h.length * 0.32) { k -= 3; while (L[0][2] - L[0][1] <= k) { const [, a, b] = L.shift(); k -= b - a; } L[0][1] += k; }
+    }
+    return this.join(L);
   }
   // shortest way (by weighted length) from one edge position to another; `cost` lets tests ask for different ways down
   path(from, to, cost = (e) => e.length) {

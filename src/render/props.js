@@ -6,6 +6,7 @@ import { gap } from '../world/signs.js';
 import { hash2 } from '../world/noise.js';
 const BIN = 60;
 export const PROP_FS = COMMON + SHADOW + `in vec3 vW,vN,vC; out vec4 o; void main(){ vec3 SC,SD; key(vW,2.,SC,SD); vec3 n=normalize(vN); float vis=sunVis(vW,n,1.); vec3 c=vC*(SC*max(dot(n,SD)*.95+.05,0.)*vis+mix(uGroundAmb*1.6,uSkyAmb,n.y*.5+.5)); o=vec4(aerial(c,vW),1.); }`;
+const SIZE = 1.35; export const POST = 0.72 * SIZE; // junction signs are read at speed, so they stand taller than a person; POST: metres from the middle to each leg
 export class Props {
   constructor(E, T, signs, reach = 240) {
     this.E = E; this.T = T; this.reach = reach; this.bins = { pole: new Map(), rope: new Map(), sign: new Map() }; this.at = [1e9, 1e9]; this.solids = []; this.dirty = 0; T.onLoad.push(() => (this.dirty = 1));
@@ -27,7 +28,7 @@ export class Props {
     let n = 0, a = this.pole.a.array; this.near('pole', x, z, R, (p) => { if (n >= this.pole.n || Math.hypot(p[0] - x, p[1] - z) > R || !ok(p[0], p[1])) return; a.set([p[0], T.gridHeight(p[0], p[1]), p[1], p[4] * 10 + 1 + p[3]], n++ * 4); }); this.pole.ig.instanceCount = n; this.pole.a.needsUpdate = true;
     n = 0; const b = this.rope.b.array; a = this.rope.a.array; this.near('rope', x, z, R * 0.8, (p) => { if (n >= this.rope.n || !ok(p[0], p[1]) || !ok(p[2], p[3])) return; for (const [h] of [[1.12]]) { a.set([p[0], T.gridHeight(p[0], p[1]) + h, p[1], 0], n * 4); b.set([p[2], T.gridHeight(p[2], p[3]) + h, p[3], 0], n * 4); n++; } }); this.rope.ig.instanceCount = n; this.rope.a.needsUpdate = this.rope.b.needsUpdate = true;
     const want = new Set(); this.near('sign', x, z, R, (s) => { if (Math.hypot(s.x - x, s.z - z) < R && ok(s.x, s.z)) want.add(s); }); for (const [s, m] of this.signs) if (!want.has(s)) { this.group.remove(m); this.sg.remove(m.userData.s); m.geometry.dispose(); m.material.uniforms.tB.value.dispose(); m.material.dispose(); this.signs.delete(s); }
-    for (const s of want) if (!this.signs.has(s)) this.signs.set(s, this.sign(s)); this.solids = [...this.signs.keys()].flatMap((s) => (s.kind === 'edge' ? [] : [[s.x + Math.cos(s.yaw) * 0.72, s.z + Math.sin(s.yaw) * 0.72, 0.12], [s.x - Math.cos(s.yaw) * 0.72, s.z - Math.sin(s.yaw) * 0.72, 0.12]]));
+    for (const s of want) if (!this.signs.has(s)) this.signs.set(s, this.sign(s)); this.solids = [...this.signs.keys()].flatMap((s) => (s.kind === 'edge' ? [] : [[s.x + Math.cos(s.yaw) * POST, s.z + Math.sin(s.yaw) * POST, 0.12], [s.x - Math.cos(s.yaw) * POST, s.z - Math.sin(s.yaw) * POST, 0.12]]));
   }
   sign(s) {
     const col = this.T.mountain.colors, n = s.boards ? s.boards.length : 1, W = s.boards ? 1.9 : 1.1, H = 0.5, c = document.createElement('canvas'); c.width = 512; c.height = 136 * n; const g = c.getContext('2d'), font = "'Barlow Semi Condensed', sans-serif";
@@ -43,6 +44,6 @@ export class Props {
     const geo = new THREE.BufferGeometry(); for (const [k, v, m] of [['position', PP, 3], ['normal', N, 3], ['aC', C, 3], ['aT', U, 2]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(v, m)); geo.setIndex(I);
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...this.E.U, tB: { value: t } }, vertexShader: this.signVS, fragmentShader: this.signFS })), sm = new THREE.Mesh(geo, (this.sm ??= new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'void main(){ gl_Position=projectionMatrix*viewMatrix*modelMatrix*vec4(position,1.); }', fragmentShader: 'precision highp float; out vec4 o; void main(){ o=vec4(1.); }' })));
     // the lettering is on local +z, which has to face the rider coming down
-    for (const o of [m, sm]) { o.position.set(s.x, this.T.gridHeight(s.x, s.z), s.z); o.rotation.y = -s.yaw; o.updateMatrixWorld(); } this.group.add(m); this.sg.add(sm); m.userData.s = sm; return m;
+    for (const o of [m, sm]) { o.position.set(s.x, this.T.gridHeight(s.x, s.z), s.z); o.rotation.y = -s.yaw; o.scale.setScalar(s.kind === 'edge' ? 1 : SIZE); o.updateMatrixWorld(); } this.group.add(m); this.sg.add(sm); m.userData.s = sm; return m;
   }
 }

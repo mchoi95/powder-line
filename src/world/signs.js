@@ -22,7 +22,7 @@ export function buildSigns(net) {
   }
   for (const l of net.lifts) {
     const st = net.startAt(l); if (!st) continue; const es = net.edgesNear(l.b[0], l.b[1], Math.max(75, st.D + 12)).filter((b) => b.i < b.e.i1 - 12 || b.e.to.out.length).slice(0, 9).map((b) => b.e); const yaw = Math.atan2(l.b[0] - l.pts[l.pts.length - 2][0], -(l.b[1] - l.pts[l.pts.length - 2][1]));
-    const s = make(l.b[0], l.b[1], yaw, es, null, 'lift', l.id); if (!s) continue; const spots = []; for (let a = 0; a < 24; a++) for (const r of [15, 20, 26]) { const q = (a / 24) * 2 * Math.PI; spots.push([l.b[0] + Math.sin(q) * r, l.b[1] - Math.cos(q) * r, Math.abs(wrap(q - yaw)) * 3 + r * 0.1]); }
+    const s = make(l.b[0], l.b[1], yaw, es, null, 'lift', l.id); if (!s) continue; const spots = []; for (let a = 0; a < 24; a++) for (const r of [15, 20, 26, 34, 44]) { const q = (a / 24) * 2 * Math.PI; spots.push([l.b[0] + Math.sin(q) * r, l.b[1] - Math.cos(q) * r, Math.abs(wrap(q - yaw)) * 3 + r * 0.1]); }
     const p0 = s.boards; place(s, spots); s.boards = p0; const sp = st.p; s.yaw = Math.atan2(s.x - l.b[0], -(s.z - l.b[1])); const again = make(l.b[0], l.b[1], s.yaw, es, null, 'lift', l.id); if (again) s.boards = again.boards; void sp;
   }
   return out;
