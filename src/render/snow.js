@@ -1,6 +1,7 @@
 // Snow surface: a clipmap that follows the rider, plus the mountains beyond.
 import * as THREE from 'three';
 import { COMMON, SHADOW, HEIGHT_VS } from './glsl.js';
+import { Country } from './country.js';
 
 const SNOW_FS = /* glsl */ `
 uniform sampler2D tTrack0, tTrack1; uniform vec4 uTrack; // centre xz, size0, size1
@@ -132,27 +133,10 @@ export class SnowField {
           vec3 c=shadeSnow(vP,n,S,N,ic); o=vec4(aerial(c,vP),1.); }` });
     this.mesh = new THREE.Mesh(clipmapGeometry(q.clipN, q.clipLevels, q.clipBase), mat); this.mesh.frustumCulled = false;
     this.radius = (q.clipN / 2) * q.clipBase * 2 ** (q.clipLevels - 1);
-    this.far = this.buildFar(U, T, tex);
+    this.far = this.buildFar(T);
   }
-  buildFar(U, T, tex) {
-    const g = new THREE.Group(), R = this.radius;
-    const make = (k, stride, cut) => {
-      const r = T.ring[k], nx = Math.floor((r.m.w - 1) / stride) + 1, nz = Math.floor((r.m.h - 1) / stride) + 1, p = new Float32Array(nx * nz * 3), nn = new Float32Array(nx * nz * 3), ix = [];
-      const ws = 1 / r.s, H = (i, j) => { i = Math.min(r.m.w - 1, Math.max(0, i)); j = Math.min(r.m.h - 1, Math.max(0, j)); const x = (i - r.ox) * ws, z = (j - r.oz) * ws; return k === 'mid' && T.inBounds(x, z) ? T.coarse(x, z) : r.m.data[j * r.m.w + i]; };
-      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = i * stride, b = j * stride, o = (j * nx + i) * 3; p[o] = (a - r.ox) * ws; p[o + 1] = H(a, b); p[o + 2] = (b - r.oz) * ws; const dx = (H(a - 1, b) - H(a + 1, b)) / (2 * ws), dz = (H(a, b - 1) - H(a, b + 1)) / (2 * ws), l = 1 / Math.hypot(dx, 1, dz); nn[o] = dx * l; nn[o + 1] = l; nn[o + 2] = dz * l; }
-      for (let j = 0; j < nz - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; if (cut && cut(p[a * 3], p[a * 3 + 2])) continue; ix.push(a, a + nx, a + 1, a + 1, a + nx, a + nx + 1); }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(p, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nn, 3)); geo.setIndex(ix); return geo;
-    };
-    const mr = T.ring.mid, mx0 = (0 - mr.ox) / mr.s, mx1 = (mr.m.w - mr.ox) / mr.s, mz0 = (0 - mr.oz) / mr.s, mz1 = (mr.m.h - mr.oz) / mr.s;
-    const mat = (near) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { ...this.uni, uCut: { value: near ? R * 0.93 : 0 } },
-      vertexShader: COMMON + /* glsl */ `uniform vec2 uCentre; uniform float uCut,uScale; out vec3 vP, vN; void main(){ vP=position; vN=normal;
-        float d=max(abs(vP.x-uCentre.x),abs(vP.z-uCentre.y)); float k=uCut*uScale; if(uCut>0.) vP.y-=60.*(1.-smoothstep(k*.97,k*1.03,d)); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`,
-      fragmentShader: COMMON + FAR_FS + /* glsl */ `in vec3 vP, vN; out vec4 o; uniform float uCut,uScale; uniform vec2 uCentre;
-        void main(){ if(uCut>0.&&max(abs(vP.x-uCentre.x),abs(vP.z-uCentre.y))<uCut*uScale*.96) discard;
-          vec3 c=shadeFar(vP,normalize(vN));
-          o=vec4(aerial(c,vP),1.); }` });
-    g.add(new THREE.Mesh(make('mid', 1, null), mat(true)));
-    const pad = 200, far = new THREE.Mesh(make('far', 2, (x, z) => x > mx0 + pad && x < mx1 - pad * 2 && z > mz0 + pad && z < mz1 - pad * 2), mat(false)); g.add(far);
-    g.children.forEach((m) => (m.frustumCulled = false)); return g;
+  buildFar(T) {
+    const g = new THREE.Group(), mr = T.ring.mid, pad = 200, hole = [-mr.ox / mr.s + pad, -mr.oz / mr.s + pad, (mr.m.w - 1 - mr.ox) / mr.s - pad, (mr.m.h - 1 - mr.oz) / mr.s - pad];
+    this.country = [new Country(T, 'mid', this.uni, FAR_FS, this.radius * 0.93, null), new Country(T, 'far', this.uni, FAR_FS, 0, hole)]; g.add(...this.country.map((c) => c.mesh)); return g;
   }
 }

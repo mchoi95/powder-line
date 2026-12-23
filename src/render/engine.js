@@ -86,7 +86,7 @@ export class Engine {
   }
   render(focus, dt = 0.016, target = null) {
     const r = this.r, U = this.U, cam = this.camera; r.info.reset(); this.world.flush((a, b) => this.shadeSection(a, b)); cam.updateMatrixWorld(); U.uCam.value.copy(cam.position); U.uPix.value = (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))) / this.pxH; this.fwd = new V3(); cam.getWorldDirection(this.fwd); this.fwd.y = 0; this.fwd.normalize();
-    this.snow.uni.uCentre.value.set(focus.x, focus.z); U.uTrack.value.x = focus.x; U.uTrack.value.y = focus.z; this.tracks.update(focus.x, focus.z); this.trees.update(cam.position);
+    this.snow.uni.uCentre.value.set(focus.x, focus.z); U.uTrack.value.x = focus.x; U.uTrack.value.y = focus.z; this.tracks.update(focus.x, focus.z); this.trees.update(cam.position); cam.updateMatrixWorld(); for (const c of this.snow.country) c.update(cam);
     r.autoClear = true; this.shadows(focus); r.setRenderTarget(this.post.main); r.render(this.scene, cam);
     this.beforeSpray?.(this.post.main.depthTexture); r.setClearColor(0, 0); r.setRenderTarget(this.post.spray); r.clear(); r.render(this.sprayScene, cam); r.setClearColor(0, 1);
     const f = this.post.final.u, s = this.sun.clone().multiplyScalar(5e4).add(cam.position).project(cam); f.uSunS.value.set(s.x * 0.5 + 0.5, s.y * 0.5 + 0.5); const on = s.z < 1 && this.fwd.dot(this.sun) > 0 ? 1 : 0; f.uSunV.value = on * THREE.MathUtils.smoothstep(1.7 - Math.max(Math.abs(s.x), Math.abs(s.y)), 0, 1) * (this.sunOpen ?? 1); f.uTime.value = U.uTime.value; this.post.render(target); this.frame++;
