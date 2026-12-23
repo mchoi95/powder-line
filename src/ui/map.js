@@ -49,7 +49,7 @@ export class TrailMap {
     if (o.line?.length > 1) { g.beginPath(); o.line.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.strokeStyle = INK; g.lineWidth = 5 * px; g.stroke(); g.strokeStyle = '#ffd23d'; g.lineWidth = 2.6 * px; g.stroke(); }
     flat(); const boxes = []; if (o.me) { const m = this.screen(v, W, H, o.me.x, o.me.z); boxes.push([m[0] - 13, m[1] - 13, m[0] + 13, m[1] + 13]); }
     for (const { l } of this.ropes) { const a = this.screen(v, W, H, ...l.a), b = this.screen(v, W, H, ...l.b), pick = o.tops && !o.dim?.(l), r = pick ? (l === sel ? 9.5 : 7) : small ? 3.6 : 4.6; g.globalAlpha = o.dim?.(l) ? 0.35 : 1; this.dot(g, a, small ? 2.6 : 3.4, LIFT, '#fff'); this.dot(g, b, r, pick && l === sel ? '#ff7a3d' : '#fff', l === sel ? INK : LIFT, true); if (!o.dim?.(l)) boxes.push([b[0] - r, b[1] - r, b[0] + r, b[1] + r]); } g.globalAlpha = 1;
-    this.labels(g, v, W, H, o, boxes, small); if (o.me) this.arrow(g, this.screen(v, W, H, o.me.x, o.me.z), o.me.yaw, small ? 0.9 : 1.1); return S;
+    o.under?.(S); this.labels(g, v, W, H, o, boxes, small); if (o.me) this.arrow(g, this.screen(v, W, H, o.me.x, o.me.z), o.me.yaw, small ? 0.9 : 1.1); return S;
   }
   dot(g, [x, y], r, fill, ring, tri) { if (!isFinite(x)) return; g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = fill; g.fill(); g.lineWidth = r > 5 ? 2.6 : 1.8; g.strokeStyle = ring; g.stroke(); if (tri && r > 5) { g.beginPath(); g.moveTo(x, y - r * 0.5); g.lineTo(x + r * 0.5, y + r * 0.34); g.lineTo(x - r * 0.5, y + r * 0.34); g.closePath(); g.fillStyle = ring; g.fill(); } }
   // names, biggest first, only where there is room; zoom in for the rest
@@ -76,10 +76,11 @@ export class TrailMap {
   // your ride, coloured from slow to fast, on a close-up of the relief
   plot(cv, line, best, names = []) {
     if (line.length < 2) return; let b = [1e9, 1e9, -1e9, -1e9]; for (const q of line) { const [u, w] = this.turn(q[0], q[1]); b = [Math.min(b[0], u), Math.min(b[1], w), Math.max(b[2], u), Math.max(b[3], w)]; } const grow = 60; b = [b[0] - grow, b[1] - grow, b[2] + grow, b[3] + grow]; const W = cv.clientWidth, H = cv.clientHeight, v = this.fit(W, H, [26, 18, 26, 18], b); v.s = Math.min(v.s, 0.6);
-    const set = new Set(names), S = this.draw(cv, v, { labels: 'plot', dim: (t) => (t.pieces ? !set.has(t) : true) }); if (!S) return; const { g } = S, P = line.map((q) => this.screen(v, W, H, q[0], q[1])); g.lineCap = g.lineJoin = 'round';
+    const set = new Set(names), under = ({ g }) => { const P = line.map((q) => this.screen(v, W, H, q[0], q[1])); g.lineCap = g.lineJoin = 'round';
     g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.strokeStyle = '#fff'; g.lineWidth = 7.5; g.stroke(); const mx = Math.max(...line.map((p) => p[2] || 0), 8); for (let i = 1; i < P.length; i++) { const t = clamp((line[i][2] - 3) / (mx - 3)), A = [43, 111, 214], B = [255, 122, 61]; g.strokeStyle = `rgb(${A.map((q, j) => Math.round(q + (B[j] - q) * t))})`; g.lineWidth = 4.2; g.beginPath(); g.moveTo(...P[i - 1]); g.lineTo(...P[i]); g.stroke(); }
     if (best) { g.beginPath(); best.forEach((q, i) => { const p = this.screen(v, W, H, q[0], q[1]); i ? g.lineTo(...p) : g.moveTo(...p); }); g.strokeStyle = INK; g.lineWidth = 1.6; g.stroke(); }
-    this.dot(g, P[0], 5, '#fff', INK); this.dot(g, P[P.length - 1], 5, INK, '#fff'); return v;
+    this.dot(g, P[0], 5, '#fff', INK); this.dot(g, P[P.length - 1], 5, INK, '#fff'); };
+    return this.draw(cv, v, { labels: 'plot', dim: (t) => (t.pieces ? !set.has(t) : true), under }) && v;
   }
 }
 
