@@ -1,0 +1,12 @@
+// Is the marker on the run map where the rider really is? node tools/marks.mjs outprefix mountain run [w h mobile]
+import { open } from './browser.mjs';
+const [, , out, m, run, W = 390, H = 844, mob = '1'] = process.argv, { b, p, errs } = await open(`http://localhost:5173/?noscale&fast&q=light&m=${m}`, { w: +W, h: +H, mobile: !!mob });
+await p.waitForFunction(() => window.PL?.ready); await p.evaluate((r) => { PL.manual = true; PL.set(r, 'board'); PL.toTop(); PL.step(1 / 60); PL.state = 'ride'; PL.ui.say('', 1); }, run); let k = 0;
+for (const [name, at, off] of [['top', 0.02, 0], ['middle', 0.5, 0], ['bottom', 0.93, 0], ['off the run', 0.5, 90]]) {
+  const r = await p.evaluate(([at, off]) => { const real = PL.E.render, r = PL.T.routes[PL.m.runs.find((q) => q.id === PL.store.runs[PL.m.id]).id], N = r.n - 1, i1 = Math.round(at * N), put = (i, d) => PL.R.reset(r.x[i] - r.tz[i] * d, r.z[i] + r.tx[i] * d, Math.atan2(r.tx[i], -r.tz[i]), 9); PL.E.render = () => {};
+    if (!off) for (let i = PL.lastI || 2; i <= i1; i += 4) { put(i, 0); PL.step(1 / 60); } PL.lastI = i1; for (let q = 0; q < 90; q++) { put(i1, off); PL.step(1 / 60); } PL.E.render = real; PL.chase.snap(); PL.E.casReady = false; PL.step(1 / 60); PL.step(1 / 60); PL.E.r.getContext().finish();
+    // read the drawing back: where on the mountain is the arrow? undo the map's turn, scale and centre using the start and the rider
+    const M = PL.mini, me = M.turn(PL.R.x, PL.R.z), s = M.at[2], c = M.c, near = M.turn(r.x[PL.p.i], r.z[PL.p.i]); let ax = 0, ay = 0, n = 0; const g = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, dp = c.width / c.clientWidth; for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const o = (y * c.width + x) * 4; if (g[o] > 245 && g[o + 1] > 200 && g[o + 1] < 220 && g[o + 2] < 75 && (M.off < 34 || y < c.height - 30 * dp)) { ax += x; ay += y; n++; } }
+    ax /= n * dp; ay /= n * dp; const q = Math.min(1, Math.max(0, M.zoom)), z = q * q * (3 - 2 * q), cx = M.box[0] * (1 - z) + ((me[0] + near[0]) / 2) * z, cy = M.box[1] * (1 - z) + ((me[1] + near[1]) / 2) * z, wx = (ax - c.clientWidth / 2) * s + cx, wy = (ay - c.clientHeight / 2) * s + cy; return { missBy: Math.round(Math.hypot(wx - me[0], wy - me[1])), metresPerPixel: +s.toFixed(1), off: Math.round(M.off), covered: M.done.reduce((a, b) => a + b, 0), of: M.done.length }; }, [at, off]);
+  await p.screenshot({ path: `${out}-${k++}.png` }); console.log(m, run, name, JSON.stringify(r)); }
+if (errs.length) console.log(errs[0].slice(0, 300)); await b.close();

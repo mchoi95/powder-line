@@ -94,7 +94,7 @@ const niseko = {
   load: 1, // how heavily the trees are plastered
   peak: { name: 'Mt Yotei', px: [4111, 2202], h: 1898 },
   lifts: [
-    { name: 'Ridge gondola', a: [1412, 962], b: [742, 632] },
+    { name: 'Ridge gondola', a: [1446, 884], b: [734, 638] },
     { name: 'Lantern chair', a: [1398, 938], b: [1030, 806] },
     { name: 'Birch chair', a: [1226, 1168], b: [862, 938] },
   ],

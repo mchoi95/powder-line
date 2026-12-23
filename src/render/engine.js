@@ -49,7 +49,7 @@ export class Engine {
     U.uWx.value.set(n ? 1 : w.storm * lerp(1, 0.86, o), w.fog, n, n ? 0 : w.open);
     if (P) { const [px, pz] = (this.peak ??= this.T.toWorld(P.px)), dx = px - this.camera.position.x, dz = pz - this.camera.position.z, l = Math.hypot(dx, dz); U.uGap.value.set(dx / l, dz / l, Math.min(P.cloud ?? 330, this.camera.position.y - 190)); }
     if (n) {
-      U.uSunCol.value.setScalar(0); const e = w.menuView ? 3.4 : 1; U.uSkyAmb.value.set(0.040, 0.052, 0.088).multiplyScalar(e); U.uGroundAmb.value.set(0.022, 0.026, 0.040).multiplyScalar(e); U.uFogCol.value.set(0.013, 0.023, 0.050); U.uFlood.value.set(1, 0.88, 0.70).multiplyScalar(1.65); f.uExp.value = 1; f.uBloom.value = 0.15; this.sunOpen = 0;
+      U.uSunCol.value.setScalar(0); const e = w.menuView ? 2.6 : 1; U.uSkyAmb.value.set(0.056, 0.071, 0.116).multiplyScalar(e); U.uGroundAmb.value.set(0.030, 0.036, 0.055).multiplyScalar(e); U.uFogCol.value.set(0.013, 0.023, 0.050); U.uFlood.value.set(1, 0.88, 0.70).multiplyScalar(1.65); f.uExp.value = 1; f.uBloom.value = 0.15; this.sunOpen = 0;
       // shadows swing round as you pass from one lamp to the next
       const d = (this._d ??= new V3()); if (R && this.lamps.at(R.x, R.z, d) > 0.02) { d.y = Math.max(d.y, 0.34); this.sun.lerp(d.normalize(), 0.12).normalize(); } return;
     }

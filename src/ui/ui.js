@@ -1,5 +1,5 @@
 import './style.css';
-export const fmt = (t) => (t == null ? '–' : `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`);
+export const fmt = (t) => { if (t == null) return '–'; const c = Math.round(t * 100); return `${Math.floor(c / 6000)}:${((c % 6000) / 100).toFixed(2).padStart(5, '0')}`; };
 const $ = (s, r = document) => r.querySelector(s);
 export function profilePath(R, w, h, p = 3) { const y = R.profile, n = y.length, a = y[0], b = y[n - 1]; let d = ''; for (let i = 0; i < n; i += 12) d += `${d ? 'L' : 'M'}${(p + (i / (n - 1)) * (w - 2 * p)).toFixed(1)} ${(p + ((a - y[i]) / (a - b)) * (h - 2 * p)).toFixed(1)}`; return d; }
 export class UI {
