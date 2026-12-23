@@ -1,0 +1,4 @@
+// Fills the local tile cache used by the tests: node tools/fetch-tiles.mjs layer z x0 x1 y0 y1 (repeat groups)
+import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
+const a = process.argv.slice(2), jobs = []; while (a.length) { const [l, z, x0, x1, y0, y1] = a.splice(0, 6); for (let y = +y0; y <= +y1; y++) for (let x = +x0; x <= +x1; x++) jobs.push([l, z, x, y]); }
+for (const [l, z, x, y] of jobs) { const f = `.cache/gsi/${l}/${z}/${x}/${y}.png`; if (fs.existsSync(f)) continue; fs.mkdirSync(f.replace(/\/[^/]*$/, ''), { recursive: true }); const c = execFileSync('curl', ['-s', '--retry', '3', '-m', '30', '-o', f, '-w', '%{http_code}', `https://cyberjapandata.gsi.go.jp/xyz/${l}/${z}/${x}/${y}.png`]).toString(); if (c !== '200') { fs.unlinkSync(f); console.log(c, l, z, x, y); } }

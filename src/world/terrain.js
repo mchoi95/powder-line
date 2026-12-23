@@ -73,14 +73,7 @@ export class Terrain {
 
   ringHeight(k, x, z) { const r = this.ring[k]; return bilinear(r.m, x * r.s + r.ox, z * r.s + r.oz); }
 
-  buildLifts() {
-    const W = this.toWorld;
-    return [
-      { name: 'Valley chair', a: W([1344, 1270]), b: W([720, 1181]) },
-      { name: 'North chair', a: W([912, 1236]), b: W([891, 1086]) },
-      { name: 'Bowl chair', a: W([905, 1266]), b: W([570, 1290]) },
-    ];
-  }
+  buildLifts() { return (this.mountain.lifts || []).map((l) => ({ ...l, a: this.toWorld(l.a), b: this.toWorld(l.b) })); }
 
   buildBase() {
     const { w, h } = this, src = this.elev.core, H = (this.H = new Float32Array(w * h));
@@ -125,7 +118,7 @@ export class Terrain {
       // snow fills hollows: keep every route gently descending so nobody has to walk
       for (let i = 1; i < n; i++) { const left = (n - i) * 2, m = 2 * lerp(0.03, run.groom ? 0.1 : 0.14, smooth(60, 260, left)); hc[i] = Math.min(hc[i], hc[i - 1] - m); }
       hc = gauss1(hc, 6);
-      const hw = new Float32Array(n); for (let i = 0; i < n; i++) hw[i] = run.halfWidth * (1 + 0.24 * vnoise(i / 95, 7.3, run.id.length)) * (run.id === 'powder' && i * 2 > run.groomFrom ? 0.9 : 1);
+      const hw = new Float32Array(n); for (let i = 0; i < n; i++) hw[i] = run.halfWidth * (1 + 0.24 * vnoise(i / 95, 7.3, run.id.length)) * (!run.groom && i * 2 > run.groomFrom ? 0.9 : 1);
       r.profile = hc; r.halfWidth = hw;
       const bestD = new Float32Array(N).fill(1e9), bi = new Int32Array(N).fill(-1);
       const rc = Math.ceil(R / c);
@@ -203,13 +196,13 @@ export class Terrain {
 
   buildSnow() {
     const { w, h, cell: c, H } = this;
-    const lifts = this.lifts, base = this.toWorld([1375, 1285]);
+    const lifts = this.lifts, m = this.mountain, base = this.toWorld(m.base), [t0, t1] = m.treeLine, deep = m.snowDepth ?? OFFPISTE_DEPTH, fresh = m.fresh ?? 0.035;
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const q = j * w + i, x = this.x0 + i * c, z = this.z0 + j * c, g = this.groom[q] / 255;
       const drift = 0.85 + 0.3 * vnoise(x / 26, z / 26, 11);
-      this.pow[q] = clamp((lerp(OFFPISTE_DEPTH * drift, 0.035, g)) / 0.6) * 255;
+      this.pow[q] = clamp((lerp(deep * drift, fresh, g)) / 0.6) * 255;
       let f = 0.78 + 0.5 * fbm(x / 120, z / 120, 3, 31);
-      const y = H[q]; f *= 1 - 0.62 * smooth(820, 1010, y + 40 * vnoise(x / 60, z / 60, 13)); // thinner and wind-stunted up high
+      const y = H[q]; f *= 1 - 0.62 * smooth(t0, t1, y + 40 * vnoise(x / 60, z / 60, 13)); // thinner and wind-stunted up high
       f *= 1 - clamp(this.clear[q]);
       let ld = 1e9;
       for (const l of lifts) { const dx = l.b[0] - l.a[0], dz = l.b[1] - l.a[1], L2 = dx * dx + dz * dz, t = clamp(((x - l.a[0]) * dx + (z - l.a[1]) * dz) / L2); ld = Math.min(ld, Math.hypot(x - l.a[0] - t * dx, z - l.a[1] - t * dz)); }

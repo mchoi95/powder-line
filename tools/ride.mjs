@@ -1,8 +1,8 @@
-// Automated runs: node tools/ride.mjs [run] [gear] [vmax]
+// Automated runs: node tools/ride.mjs [run] [gear] [vmax] [mountain]
 import { loadNode } from './node-terrain.js'; import { Rider } from '../src/sim/rider.js'; import { Bot } from '../src/sim/bot.js'; import { Forest } from '../src/world/forest.js';
-const [, , rr, gg, vm] = process.argv, t = await loadNode(), forest = new Forest(t); console.log('trees', forest.n);
-for (const run of rr && rr !== 'all' ? [rr] : ['mellow', 'steep', 'powder']) for (const gear of gg && gg !== 'all' ? [gg] : ['ski', 'board']) {
-  const r = t.routes[run], R = new Rider(t, forest, gear), b = new Bot(t, run, { vmax: vm ? +vm : run === 'powder' ? 11 : 17, sway: run === 'powder' ? 3 : 9, wave: run === 'powder' ? 45 : 70 });
+const [, , rr, gg, vm, mm = 'furano'] = process.argv, t = await loadNode(mm), forest = new Forest(t); console.log('trees', forest.n);
+for (const run of rr && rr !== 'all' ? [rr] : t.mountain.runs.map((r) => r.id)) for (const gear of gg && gg !== 'all' ? [gg] : ['ski', 'board']) {
+  const pw = !t.mountain.runs.find((r) => r.id === run).groom, r = t.routes[run], R = new Rider(t, forest, gear), b = new Bot(t, run, { vmax: vm && +vm ? +vm : pw ? 11 : 17, sway: pw ? 3 : 9, wave: pw ? 45 : 70 });
   R.reset(r.x[2], r.z[2], Math.atan2(r.tx[2], -r.tz[2])); let T = 0, inp, a = { v: 0, lat: 0, lean: 0, edge: 0, slip: 0, n: 0, air: 0, scrub: 0, sink: 0 }, why = [], stuck = [], slow = 0, best = 0;
   while (T < 500) { inp = b.drive(R, forest); for (let k = 0; k < 2; k++) R.step(1 / 120, inp); T += 1 / 60; for (const e of R.events) if (e.type === 'fall') why.push(R.fallWhy + '@' + Math.round(inp.s)); R.events.length = 0;
     best = Math.max(best, inp.s); slow = R.speed < 1.2 && R.mode === 'ride' ? slow + 1 : 0; if (slow > 240) { R.rescue(r, best); b.hint = -1; stuck.push(Math.round(inp.s)); slow = 0; }
