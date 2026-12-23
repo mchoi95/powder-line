@@ -1,0 +1,22 @@
+// Pure physics tests on a synthetic slope: no network, no browser.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { Rider } from '../src/sim/rider.js'; import { decodeRGBA } from '../src/world/tiles.js'; import { MOUNTAINS } from '../src/data/mountains.js';
+const slope = (deg, surf) => { const k = Math.tan(deg * Math.PI / 180), c = 1 / Math.hypot(k, 1); // falls towards +x
+  return { height: (x) => 1000 - k * x, normal: (x, z, o) => { o[0] = k * c; o[1] = c; o[2] = 0; return o; }, surface: (x, z, o) => Object.assign(o, { groom: 1, ice: 0, powder: 0, forest: 0 }, surf) }; };
+const E = Math.PI / 2, idle = { steer: 0, brake: 0, tuck: 0, jump: false, aft: 0 };
+const run = (R, sec, inp = idle, each) => { for (let t = 0; t < sec; t += 1 / 120) { R.step(1 / 120, { ...idle, ...(typeof inp === 'function' ? inp(t) : inp) }); each?.(R, t); } return R; };
+const at = (gear, surf, deg = 14, v = 15, assist = 'light') => { const R = new Rider(slope(deg, surf), null, gear, assist); R.reset(0, 0, E, v); return R; };
+const stop = (gear, surf) => { const R = at(gear, surf, 10); run(R, 0.3); const x0 = R.x; for (let t = 0; t < 14 && R.speed > 1.5; t += 1 / 120) R.step(1 / 120, { ...idle, brake: 1 }); return R.speed <= 1.5 ? R.x - x0 : 999; };
+
+for (const gear of ['ski', 'board']) {
+  test(`${gear}: gravity builds speed and tucking is faster`, () => { const a = run(at(gear, {}, 14, 5), 8), b = run(at(gear, {}, 14, 5), 8, { tuck: 1 }); assert.ok(a.speed > 12, `${a.speed}`); assert.ok(b.speed > a.speed + 0.5, `${a.speed} ${b.speed}`); });
+  test(`${gear}: edging turns the way you steer and pulls sideways g`, () => { for (const s of [-1, 1]) { const R = at(gear, {}); let lat = 0; run(R, 1.3, { steer: s * 0.8 }, (r) => (lat = Math.max(lat, Math.abs(r.lat)))); assert.equal(Math.sign(R.z), s); assert.ok(lat > 3, `${lat}`); assert.equal(R.mode, 'ride'); } });
+  test(`${gear}: ice takes much longer to stop on than corduroy`, () => { const g = stop(gear, {}), i = stop(gear, { ice: 1 }); assert.ok(g < 60, `${g}`); assert.ok(i > g * 1.4, `groomed ${g} ice ${i}`); });
+  test(`${gear}: powder floats at speed, sinks when slow, and drags`, () => { const p = { groom: 0, powder: 0.45 }, slow = run(at(gear, p, 6, 2), 1.2), fast = run(at(gear, p, 24, 16), 1.2); assert.ok(slow.sink > fast.sink + 0.04, `${slow.sink} ${fast.sink}`); assert.ok(run(at(gear, p, 14, 5), 8).speed < run(at(gear, {}, 14, 5), 8).speed - 2); });
+  test(`${gear}: jumping leaves the snow and lands`, () => { const R = at(gear, {}, 8, 10), ev = []; let air = 0; run(R, 2.4, (t) => ({ jump: t < 0.5 }), (r) => { if (!r.contact) air++; ev.push(...r.events.splice(0).map((e) => e.type)); }); assert.ok(air > 12, `${air}`); assert.ok(ev.includes('pop') && ev.includes('land')); assert.equal(R.mode, 'ride'); });
+  test(`${gear}: a fall slides to a halt and the rider gets up`, () => { const R = at(gear, {}, 12, 15); R.fall('caught an edge', 1); assert.equal(R.falls, 1); run(R, 7.5); assert.equal(R.mode, 'ride'); assert.ok(Number.isFinite(R.x + R.y + R.z)); });
+  test(`${gear}: no input ever produces NaN`, () => { let s = 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; const R = at(gear, { ice: 0.5 }, 26, 12); let i = idle, n = 0; run(R, 40, () => { if (n++ % 25 === 0) i = { steer: r() * 2 - 1, brake: r() > 0.7 ? 1 : 0, tuck: r() > 0.6 ? 1 : 0, jump: r() > 0.7, aft: r() * 2 - 1 }; return i; }); assert.ok([R.x, R.y, R.z, R.vx, R.vy, R.vz, R.yaw, R.lean, R.edge].every(Number.isFinite)); assert.ok(R.speed < 60); });
+}
+test('skis change edge faster than a snowboard', () => { const t = (g) => { const R = at(g, {}); let T = 9; run(R, 1, { steer: 1 }, (r, s) => { if (Math.abs(r.edge) > 0.35 && T === 9) T = s; }); return T; }; assert.ok(t('ski') < t('board') * 0.8, `${t('ski')} ${t('board')}`); });
+test('elevation decoding matches the published formula', () => { const px = new Uint8ClampedArray(65536 * 4).fill(255); px.set([0, 100, 0, 255, 255, 255, 156, 255, 128, 0, 0, 255], 0); const h = decodeRGBA(px); assert.equal(h[0], 256); assert.ok(Math.abs(h[1] + 1) < 1e-6); assert.ok(Number.isNaN(h[2])); });
+test('mountain registry is complete', () => { const live = MOUNTAINS.filter((m) => m.terrain); assert.ok(live.length >= 1 && MOUNTAINS.length > live.length); for (const m of live) for (const r of m.runs) { assert.ok(r.route.length > 5 && r.halfWidth > 5 && r.name && r.text, r.id); } });

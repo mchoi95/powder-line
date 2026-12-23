@@ -3,7 +3,7 @@ import { MOUNTAINS } from './data/mountains.js'; import { loadElevation } from '
 import { Rider } from './sim/rider.js'; import { Bot } from './sim/bot.js'; import { GEAR } from './sim/gear.js';
 import { Engine } from './render/engine.js'; import { QUALITY, guessQuality } from './render/quality.js'; import { RiderView } from './render/rider-view.js'; import { Fx } from './render/fx.js'; import { Chase } from './render/camera.js'; import { Scenery } from './render/scenery.js';
 import { Sound } from './audio/sound.js'; import { UI, fmt } from './ui/ui.js'; import { Input } from './ui/input.js'; import { linePlot, BestLine } from './ui/lines.js';
-import { clamp, lerp, smooth } from './world/noise.js';
+import { clamp, smooth } from './world/noise.js';
 
 const KEY = 'powder-line:v1', store = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })(); store.best ??= {}; const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* private mode */ } };
 const qs = new URLSearchParams(location.search), canvas = document.getElementById('view'), ui = new UI(document.getElementById('ui')), input = new Input(document.getElementById('ui'));
@@ -68,7 +68,14 @@ function mapCam(dt) {
   mapT += dt; const c = E.camera, W = innerWidth, side = W > 760 ? 392 : 0, portrait = c.aspect < 0.9; c.fov = portrait ? 68 : 35; const k = Math.sin(mapT * 0.05) * 60, tgt = new THREE.Vector3(...[-90, 505, -70]); c.position.set(portrait ? 4300 : 3700, portrait ? 2550 : 1950, 740 + k); c.updateProjectionMatrix(); c.lookAt(tgt); if (side) c.setViewOffset(W + side, innerHeight, 0, 0, W, innerHeight); else c.setViewOffset(W, innerHeight, 0, innerHeight * 0.3, W, innerHeight); c.updateMatrixWorld(); focus.set(150, 500, 60);
   const L = {}, v = new THREE.Vector3(); for (const r of m.runs) { const t = T.routes[r.id], a = []; for (let i = 0; i < t.n; i += 10) { v.set(t.x[i], t.profile[i] + 3, t.z[i]).project(c); a.push([(v.x * 0.5 + 0.5) * W, (0.5 - v.y * 0.5) * innerHeight]); } L[r.id] = a; } ui.drawMap(L);
 }
-function adapt(ms) { if (qs.has('noscale') || document.hidden) return; slowT += ms; if (++slowN < 50) return; const a = slowT / slowN; slowT = slowN = 0; G.ms = a; const s = E.scale; if (a > 21 && s > 0.5) E.scale = Math.max(0.5, s * 0.86); else if (a < 12 && s < 1) E.scale = Math.min(1, s * 1.08); if (E.scale !== s) E.resize(innerWidth, innerHeight, devicePixelRatio || 1); }
+// Trades resolution for smoothness, cautiously climbs back, and gives up if resolution is not the bottleneck.
+const ad = { base: 0, good: 0, wait: 6, off: qs.has('noscale') };
+function adapt(ms) {
+  if (ad.off || document.hidden) return; slowT += ms; if (++slowN < 45) return; const a = slowT / slowN; slowT = slowN = 0; G.ms = a; const s = E.scale; let k = s;
+  if (a > 21) { if (s === 1) ad.base = a; if (ad.good) ad.wait = Math.min(60, ad.wait * 2); ad.good = 0; k = Math.max(0.5, s * 0.86); if (s === 0.5 && ad.base && a > ad.base * 0.88) { k = 0.85; ad.off = true; } }
+  else if (s < 1 && ++ad.good > ad.wait) k = Math.min(1, s * 1.1);
+  if (k !== s) { E.scale = k; E.resize(innerWidth, innerHeight, devicePixelRatio || 1); }
+}
 function frame(now) {
   if (!G.manual) requestAnimationFrame(frame); const ms = now - last; last = now; const dt = clamp(ms / 1000, 0.001, 0.05); if (ms < 200) adapt(ms); step(dt);
 }
@@ -80,4 +87,4 @@ function step(dt) {
   E.render(focus, dt);
 }
 Object.assign(G, { step, toTop, toMenu, rescue, set: (r, g) => { runId = r; gear = g; pick(); }, input, finish });
-boot(); void lerp;
+boot();

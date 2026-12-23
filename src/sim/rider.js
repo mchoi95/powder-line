@@ -258,9 +258,9 @@ export class Rider {
     const S = this.surf, n = this.n; this.t.normal(this.x, this.z, n); this.t.surface(this.x, this.z, S);
     const h = this.t.height(this.x, this.z); this.ground = h; let { vx, vy, vz } = this;
     vy -= G * dt; const L = this.y - h, v = Math.hypot(vx, vy, vz);
-    if (L < 0.3) {
+    if (L < 0.48) {
       const q = vx * n[0] + vy * n[1] + vz * n[2]; if (q < 0) { const b = q < -3 ? 1.18 : 1; vx -= b * q * n[0]; vy -= b * q * n[1]; vz -= b * q * n[2]; }
-      this.y = h + 0.3; const mu = lerp(lerp(0.72, 0.42, S.ice), 1.0, smooth(0.1, 0.3, S.powder)) * (1 + this.modeT * 0.4), dv = Math.min(v, mu * G * n[1] * dt); if (v > 1e-3) { vx -= vx / v * dv; vy -= vy / v * dv; vz -= vz / v * dv; }
+      this.y = h + Math.max(0.3, L - 3 * dt); const mu = lerp(lerp(0.72, 0.42, S.ice), 1.0, smooth(0.1, 0.3, S.powder)) * (1 + this.modeT * 0.4), dv = Math.min(v, mu * G * n[1] * dt); if (v > 1e-3) { vx -= vx / v * dv; vy -= vy / v * dv; vz -= vz / v * dv; }
     }
     this.x += vx * dt; this.y += vy * dt; this.z += vz * dt; Object.assign(this, { vx, vy, vz, speed: v, vf: v, vl: 0 });
     this.yaw = wrap(this.yaw + this.fallSide * Math.min(4, v * 0.4) * dt); this.dist += v * dt;

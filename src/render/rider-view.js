@@ -71,6 +71,6 @@ export class RiderView {
   setGear(k) { this.kind = k; for (const [n, l] of Object.entries(this.kit)) l.forEach((o) => (o.m.visible = o.s.visible = n === k)); this.pose = Object.assign(new Pose(), { m: this.pose.m, gear: this.pose.gear }); }
   update(R, dt, terrain) {
     this.pose.update(R, dt, this.kind, terrain); const s = Math.hypot(R.vx, R.vy, R.vz); this.u.uFlap.value = THREE.MathUtils.clamp((s - 3) / 20, 0, 1.15); this.u.uWind.value.set(-R.vx, -R.vy * 0.5 + 0.4, -R.vz).multiplyScalar(0.0016);
-    const pw = R.surf.powder || 0, t = R.mode === 'fall' ? 0.95 : R.mode === 'up' ? 0.7 : pw > 0.2 ? 0.34 : 0.1, k = this.u.uSnowy; k.value += (t - k.value) * dt * (R.mode === 'fall' ? 3 : t > k.value ? 0.25 : 0.09); this.kit[this.kind].slice(0, this.kind === 'ski' ? 2 : 1).forEach((o) => (o.u.uFlex.value = this.pose.s.flex.x));
+    const pw = R.surf.powder || 0, t = R.mode === 'fall' ? 0.6 : R.mode === 'up' ? 0.5 : pw > 0.2 ? 0.34 : 0.1, k = this.u.uSnowy; k.value += (t - k.value) * dt * (R.mode === 'fall' ? 3 : t > k.value ? 0.25 : 0.09); this.kit[this.kind].slice(0, this.kind === 'ski' ? 2 : 1).forEach((o) => (o.u.uFlex.value = this.pose.s.flex.x));
   }
 }
